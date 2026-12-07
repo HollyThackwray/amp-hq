@@ -1447,11 +1447,22 @@
 		margin: 0;
 		padding: 0;
 	}
+	.brief-list li {
+		min-width: 0;
+	}
+	.brief-item,
+	.space-name,
+	.quiet-title {
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
 	.brief-item {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		width: 100%;
+		width: calc(100% + 0.8rem);
+		min-width: 0;
 		min-height: 2rem;
 		padding: 0.15rem 0.4rem;
 		margin-inline: -0.4rem;
@@ -1460,6 +1471,7 @@
 	}
 	.brief-name,
 	.quiet-name {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -1479,7 +1491,11 @@
 		border-left: 3px solid var(--project, var(--rule));
 	}
 	.space-name {
+		padding: 0;
 		text-align: left;
+	}
+	.space-name h3 {
+		border-radius: 6px;
 	}
 	.quiet-intro {
 		margin-bottom: 0.5rem;
@@ -1506,6 +1522,7 @@
 		gap: 0.6rem;
 		flex: 1 1 18rem;
 		min-width: 0;
+		padding: 0;
 		text-align: left;
 	}
 	.quiet-text {
