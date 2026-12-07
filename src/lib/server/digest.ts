@@ -75,6 +75,24 @@ function paragraphs(text: string): string[] {
 		.filter((p) => p.length > 0);
 }
 
+/**
+ * The whole last answer as plain paragraphs for the details panel. Lists and table rows keep their
+ * own lines; code, gallery markers and suggested replies are left out.
+ */
+export function answerParagraphs(lastAssistantText: string): string[] {
+	return plain(lastAssistantText)
+		.split(/\n\s*\n/)
+		.map((block) =>
+			block
+				.split('\n')
+				.map((line) => line.trim())
+				.filter((line) => line && !/^:::/.test(line) && !/^\|?[\s:|-]+\|?$/.test(line))
+				.map((line) => (line.startsWith('|') ? line.replace(/^\||\|$/g, '').trim().replace(/\s*\|\s*/g, ' | ') : line))
+				.join('\n')
+		)
+		.filter(Boolean);
+}
+
 /** The first sentence of the first message, which states what the thread was started for. */
 export function goalFromFirstMessage(firstUserText: string, title: string): string {
 	const first = paragraphs(firstUserText)[0] ?? '';

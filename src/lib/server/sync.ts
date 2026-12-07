@@ -164,7 +164,7 @@ export async function refreshThread(listed: AmpThread): Promise<{ before?: strin
 		cursor,
 		lastID,
 		firstUser.slice(0, 4000),
-		lastAssistant.slice(0, 8000),
+		lastAssistant.slice(0, 30000),
 		goal,
 		JSON.stringify(history),
 		summaryFromAnswer(lastAssistant) || (state === 'working' ? 'Working on it now.' : ''),

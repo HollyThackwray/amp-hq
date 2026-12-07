@@ -163,6 +163,11 @@ test('first sync builds records with project, parent, goal, summary and next act
 	assert.equal(checkout.goal, 'Redesign the checkout page so payment errors show inline.');
 	assert.equal(checkout.summary, 'Payment errors now show inline under the card field.');
 	assert.deepEqual(
+		checkout.answer,
+		['Payment errors now show inline under the card field.', 'More detail here.'],
+		'the panel gets the whole answer, without the suggested replies'
+	);
+	assert.deepEqual(
 		checkout.next_actions.map((a) => a.send),
 		['Deploy it to staging', 'Add a test']
 	);

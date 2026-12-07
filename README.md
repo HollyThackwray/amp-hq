@@ -60,7 +60,7 @@ Nothing is ever sent to a thread without you pressing Send in a confirm step.
 - **Spaces and sub-threads** come from each thread's parent. A Space is a thread, so threads it starts sit under it. A thread you moved into a Space by hand can be put under it in its pop-up.
 - **Goal** is the first sentence of the thread's first message. When you start new work in a thread ("Now build...", "Next, add..."), the HQ replaces the goal with the new one and keeps the old one in its history. A thread that starts sub-threads keeps its goal, because new work there is a sub-goal.
 - **Sub-goals** come from the threads a thread started. Amp's thread list leaves out archived threads, so the HQ reads each parent's history for the threads it created and fetches those directly.
-- **Summary and next actions** come from the thread's last answer: its opening paragraph, any question it ends on, and its suggested replies. This needs no model call, so it costs nothing.
+- **Summary and next actions** come from the thread's last answer: its opening paragraph on cards, the whole answer in the details panel (long ones fold behind Show more), any question it ends on, and its suggested replies. This needs no model call, so it costs nothing.
 - **Catching up:** the HQ saves the time of each sync. On start it pages through your threads newest first and stops at the first one older than that time, then checks again every minute.
 
 Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the first time they appear; empty shows all), `activeDays` (default 14), `pollSeconds` (default 60) and `theme` (default `daydream`).
@@ -84,6 +84,7 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 			"goal_history": [{ "goal": "...", "replacedAt": "2026-12-07T09:00:00.000Z" }],
 			"status": "working | needs_you | error | idle | done",
 			"summary": "Payment errors now show inline under the card field.",
+			"answer": ["Payment errors now show inline under the card field.", "More detail here."],
 			"next_actions": [{ "text": "Deploy it to staging", "send": "Deploy it to staging" }],
 			"links": ["T-..."],
 			"created_at": "...",

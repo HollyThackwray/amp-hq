@@ -1,7 +1,7 @@
 import { db, getMeta } from './db';
 import { config } from './config';
 import { threadURL } from './amp';
-import { keywords, needsYou, overlap, type NextAction } from './digest';
+import { answerParagraphs, keywords, needsYou, overlap, type NextAction } from './digest';
 import type { Catchup } from './sync';
 
 export type Status = 'working' | 'needs_you' | 'error' | 'idle' | 'done';
@@ -18,6 +18,8 @@ export interface HQRecord {
 	goal_history: { goal: string; replacedAt: string }[];
 	status: Status;
 	summary: string;
+	/** The thread's whole last answer as plain paragraphs. */
+	answer: string[];
 	next_actions: NextAction[];
 	links: string[];
 	created_at: string;
@@ -48,6 +50,7 @@ interface ThreadRow {
 	goal: string;
 	goal_history: string;
 	summary: string;
+	last_assistant_text: string;
 	next_actions: string;
 	done: number;
 	starred: number;
@@ -128,6 +131,7 @@ export function listRecords(): HQRecord[] {
 				goal_history: JSON.parse(r.goal_history),
 				status: status(r, actions),
 				summary: r.summary,
+				answer: answerParagraphs(r.last_assistant_text),
 				next_actions: r.archived || r.done ? [] : actions,
 				links: links.get(r.id) ?? [],
 				created_at: r.created_at,

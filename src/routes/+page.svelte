@@ -70,6 +70,7 @@
 	}
 
 	let openID = $state<string | null>(null);
+	let answerOpen = $state(false);
 	let open = $derived(openID ? byID.get(openID) : undefined);
 	let pending = $state<{
 		ids: string[];
@@ -90,6 +91,7 @@
 
 	function show(id: string) {
 		openID = id;
+		answerOpen = false;
 		if (!panel?.open) panel?.showModal();
 		panel?.querySelector('.panel-body')?.scrollTo({ top: 0 });
 	}
@@ -698,7 +700,19 @@
 
 					<section class="block">
 						<h3>What happened</h3>
-						<p>{open.summary || 'Nothing to summarise yet, because the thread has no answer. Open it in Amp to see its state.'}</p>
+						{#if open.answer.length}
+							{@const long = open.answer.join(' ').length > 900}
+							<div class="answer" class:folded={long && !answerOpen}>
+								{#each open.answer as para, k (k)}<p>{para}</p>{/each}
+							</div>
+							{#if long}
+								<button class="btn ghost more" aria-expanded={answerOpen} onclick={() => (answerOpen = !answerOpen)}
+									>{answerOpen ? 'Show less' : 'Show more'}</button
+								>
+							{/if}
+						{:else}
+							<p>{open.summary || 'Nothing to summarise yet, because the thread has no answer. Open it in Amp to see its state.'}</p>
+						{/if}
 					</section>
 
 					<section class="block grow">
@@ -1744,6 +1758,20 @@
 	}
 	.block {
 		padding: 1rem 1.125rem;
+	}
+	.answer {
+		display: grid;
+		gap: 0.6rem;
+		white-space: pre-line;
+	}
+	.answer.folded {
+		max-height: 14rem;
+		overflow: hidden;
+		mask-image: linear-gradient(to bottom, #000 70%, transparent);
+	}
+	.more {
+		justify-self: start;
+		padding-inline: 0;
 	}
 	.subgoals {
 		display: grid;
