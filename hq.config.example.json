@@ -1,0 +1,15 @@
+{
+	"box": {
+		"namespace": "your-amp-username",
+		"name": "amp-hq",
+		"deployment": "hq",
+		"size": "b1.tiny",
+		"schedule": { "on": "07:00", "off": "19:00" }
+	},
+	"app": {
+		"timeZone": "Europe/Berlin",
+		"projects": ["your-org/your-repo"],
+		"activeDays": 14,
+		"pollSeconds": 60
+	}
+}

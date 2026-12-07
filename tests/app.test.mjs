@@ -1,0 +1,188 @@
+// Boots the production build (`pnpm build` runs first via `pnpm test`) against a mocked Amp API.
+// Plain JavaScript so svelte-check does not need the build output to exist.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Server } from '../.svelte-kit/output/server/index.js';
+import { manifest } from '../.svelte-kit/output/server/manifest.js';
+
+const origin = 'https://hq.example.test';
+const iso = (minutesAgo) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+
+// The mocked Amp account: a Space with a child thread, and a thread in another project.
+const amp = {
+	threads: {
+		'T-00000000-0000-4000-8000-000000000001': {
+			title: 'Space: product work',
+			updatedAt: iso(30),
+			createdAt: iso(3000),
+			agentState: { state: 'idle' },
+			repositories: [{ url: 'https://github.com/acme/web' }],
+			messages: [
+				{ messageID: 'm1', role: 'user', content: [{ type: 'text', text: 'Coordinate the product work. Keep it short.' }] },
+				{ messageID: 'm2', role: 'assistant', content: [{ type: 'text', text: 'Started the checkout thread.\n\nShall I start billing too?' }] }
+			]
+		},
+		'T-00000000-0000-4000-8000-000000000002': {
+			title: 'Checkout redesign',
+			updatedAt: iso(10),
+			createdAt: iso(600),
+			parentThreadID: 'T-00000000-0000-4000-8000-000000000001',
+			agentState: { state: 'idle' },
+			repositories: [{ url: 'https://github.com/acme/web.git' }],
+			messages: [
+				{ messageID: 'c1', role: 'user', content: 'Redesign the checkout page so payment errors show inline.' },
+				{
+					messageID: 'c2',
+					role: 'assistant',
+					content: [
+						{
+							type: 'text',
+							text: 'Payment errors now show **inline** under the card field.\n\nMore detail here.\n\n<suggested-replies>\n**Deploy it** to staging\nAdd a test\n</suggested-replies>'
+						}
+					]
+				}
+			]
+		},
+		'T-00000000-0000-4000-8000-000000000003': {
+			title: 'Docs typo',
+			updatedAt: iso(5),
+			createdAt: iso(60),
+			agentState: { state: 'awaiting_approval' },
+			repositories: [{ url: 'git@github.com:acme/docs.git' }],
+			messages: [{ messageID: 'd1', role: 'user', content: 'Fix the typo on the pricing page.' }]
+		}
+	},
+	calls: [],
+	posted: []
+};
+
+globalThis.fetch = async (input, init = {}) => {
+	const url = new URL(String(input instanceof Request ? input.url : input));
+	const path = url.pathname.replace('/api/v2', '');
+	amp.calls.push(`${init.method ?? 'GET'} ${path}${url.search}`);
+	assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-token');
+	if (path === '/user/threads') {
+		const threads = Object.entries(amp.threads)
+			.map(([id, t]) => ({ id, ...t, messages: undefined }))
+			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+		return Response.json({ threads });
+	}
+	const match = path.match(/^\/threads\/(T-[\w-]+)\/(metadata|messages)$/);
+	const thread = match && amp.threads[match[1]];
+	if (!thread) return new Response('not found', { status: 404 });
+	if (match[2] === 'metadata') return Response.json({ id: match[1], ...thread, messages: undefined });
+	if (init.method === 'POST') {
+		amp.posted.push({ id: match[1], ...JSON.parse(init.body) });
+		return Response.json({ messageID: 'new' }, { status: 202 });
+	}
+	return Response.json({ messages: thread.messages });
+};
+
+const server = new Server(manifest);
+await server.init({
+	env: {
+		NODE_ENV: 'production',
+		DATABASE_PATH: ':memory:',
+		HQ_AMP_TOKEN: 'test-token',
+		HQ_SYNC: 'off',
+		HQ_CONFIG: JSON.stringify({ app: { timeZone: 'Europe/Berlin', projects: ['acme/web'] } })
+	}
+});
+
+function request(path, options = {}) {
+	const headers = new Headers(options.headers);
+	if (!headers.has('accept')) headers.set('accept', 'text/html');
+	if (options.method === 'POST') headers.set('origin', origin);
+	return server.respond(new Request(`${origin}${path}`, { ...options, headers }), {
+		getClientAddress: () => '127.0.0.1'
+	});
+}
+
+function post(action, fields) {
+	const body = new FormData();
+	for (const [key, value] of Object.entries(fields)) {
+		for (const v of [].concat(value)) body.append(key, v);
+	}
+	return request(`/?/${action}`, { method: 'POST', body });
+}
+
+const records = async () => (await (await request('/records.json')).json()).records;
+const byTitle = async (title) => (await records()).find((r) => r.title === title);
+
+test('first sync builds records with project, parent, goal, summary and next actions', async () => {
+	await post('refresh', {});
+	const checkout = await byTitle('Checkout redesign');
+	assert.equal(checkout.project, 'acme/web');
+	assert.equal(checkout.parent, 'T-00000000-0000-4000-8000-000000000001');
+	assert.equal(checkout.goal, 'Redesign the checkout page so payment errors show inline.');
+	assert.equal(checkout.summary, 'Payment errors now show inline under the card field.');
+	assert.deepEqual(
+		checkout.next_actions.map((a) => a.send),
+		['Deploy it to staging', 'Add a test']
+	);
+	assert.equal(checkout.status, 'idle');
+
+	const space = await byTitle('Space: product work');
+	assert.equal(space.status, 'needs_you', 'an open question in the last answer needs the user');
+	assert.equal(space.next_actions[0].text, 'Answer: Shall I start billing too?');
+
+	const docs = await byTitle('Docs typo');
+	assert.equal(docs.project, 'acme/docs', 'SSH remotes map to owner/repo');
+	assert.equal(docs.status, 'needs_you');
+});
+
+test('a second sync reads only threads changed since the last one, and only new messages', async () => {
+	amp.calls.length = 0;
+	await post('refresh', {});
+	assert.ok(!amp.calls.some((c) => c.includes('/messages')), 'nothing changed, so no messages are read');
+
+	const checkout = amp.threads['T-00000000-0000-4000-8000-000000000002'];
+	checkout.updatedAt = new Date(Date.now() + 120_000).toISOString();
+	checkout.messages.push(
+		{ messageID: 'c3', role: 'user', content: 'Deploy it to staging' },
+		{ messageID: 'c4', role: 'assistant', content: 'Deployed to staging. It is live at the staging URL.' }
+	);
+	amp.calls.length = 0;
+	await post('refresh', {});
+	const reads = amp.calls.filter((c) => c.includes('/messages'));
+	assert.deepEqual(reads, ['GET /threads/T-00000000-0000-4000-8000-000000000002/messages?limit=100']);
+	const record = await byTitle('Checkout redesign');
+	assert.equal(record.summary, 'Deployed to staging. It is live at the staging URL.');
+	assert.equal(record.goal, 'Redesign the checkout page so payment errors show inline.', 'a reply is not a new goal');
+});
+
+test('the page shows switched-on projects only, and toggles persist', async () => {
+	const markup = async () => (await (await request('/')).text()).split('<script>')[0];
+	let html = await markup();
+	assert.match(html, /Coordinate the product work/);
+	assert.doesNotMatch(html, /Docs typo/, 'acme/docs is not in the configured projects');
+	await post('project', { name: 'acme/docs', enabled: '1' });
+	html = await markup();
+	assert.match(html, /Docs typo/);
+});
+
+test('editing a goal keeps the old one in its history', async () => {
+	const id = 'T-00000000-0000-4000-8000-000000000002';
+	await post('goal', { id, goal: 'Ship the new checkout' });
+	const record = await byTitle('Checkout redesign');
+	assert.equal(record.goal, 'Ship the new checkout');
+	assert.equal(record.goal_history[0].goal, 'Redesign the checkout page so payment errors show inline.');
+});
+
+test('sending needs the confirm flag, and declining sends nothing', async () => {
+	const id = 'T-00000000-0000-4000-8000-000000000002';
+	const refused = await post('send', { id, message: 'Add a test' });
+	assert.equal(refused.status, 400);
+	assert.equal(amp.posted.length, 0);
+	await post('send', { id, message: 'Add a test', confirmed: '1' });
+	assert.deepEqual(amp.posted, [{ id, message: 'Add a test' }]);
+});
+
+test('link and tell both saves the link and posts one note to each thread', async () => {
+	amp.posted.length = 0;
+	const a = 'T-00000000-0000-4000-8000-000000000002';
+	const b = 'T-00000000-0000-4000-8000-000000000003';
+	await post('send', { id: [a, b], message: ['note for a', 'note for b'], linkA: a, linkB: b, confirmed: '1' });
+	assert.equal(amp.posted.length, 2);
+	assert.deepEqual((await byTitle('Checkout redesign')).links, [b]);
+});
