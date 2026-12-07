@@ -62,7 +62,7 @@ function paragraphs(text: string): string[] {
 /** The first sentence of the first message, which states what the thread was started for. */
 export function goalFromFirstMessage(firstUserText: string, title: string): string {
 	const first = paragraphs(firstUserText)[0] ?? '';
-	const sentence = first.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? first;
+	const sentence = (first.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? first).replace(/:?\s+\d+\.$/, '.');
 	return clip(sentence || title || 'Untitled thread', 160);
 }
 

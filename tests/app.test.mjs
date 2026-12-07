@@ -18,7 +18,7 @@ const amp = {
 			agentState: { state: 'idle' },
 			repositories: [{ url: 'https://github.com/acme/web' }],
 			messages: [
-				{ messageID: 'm1', role: 'user', content: [{ type: 'text', text: 'Coordinate the product work. Keep it short.' }] },
+				{ messageID: 'm1', role: 'user', content: [{ type: 'text', text: 'Coordinate the product work in this order: 1. checkout 2. billing' }] },
 				{
 					messageID: 'm2',
 					role: 'assistant',
@@ -130,6 +130,7 @@ test('first sync builds records with project, parent, goal, summary and next act
 	assert.equal(space.status, 'needs_you', 'an open question in the last answer needs the user');
 	assert.equal(space.next_actions[0].text, 'Answer: Shall I start billing too?');
 	assert.equal(space.summary, 'Started the checkout thread, with two parts.', 'a summary never ends on a colon');
+	assert.equal(space.goal, 'Coordinate the product work in this order.', 'a numbered list does not end the goal at "1."');
 
 	const docs = await byTitle('Docs typo');
 	assert.equal(docs.project, 'acme/docs', 'SSH remotes map to owner/repo');
