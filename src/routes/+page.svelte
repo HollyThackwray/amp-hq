@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { flip as reflow } from 'svelte/animate';
 	import { enhance, expire, session } from '$lib/forms.svelte';
 	import type { PageProps } from './$types';
@@ -73,27 +73,115 @@
 			if (response.status === 401) expire();
 		});
 	}
-	function grab(e: PointerEvent, id: string) {
+	let pressed: {
+		id: string;
+		el: HTMLElement;
+		pointer: number;
+		startX: number;
+		startY: number;
+		offX: number;
+		offY: number;
+		x: number;
+		y: number;
+		ready: boolean;
+		timer?: number;
+	} | null = null;
+	let justDragged = false;
+
+	/** Mouse drags start after a few pixels; touch drags after a short hold, so a swipe still scrolls. */
+	function press(e: PointerEvent, id: string) {
+		if (e.button !== 0 || dragging) return;
+		justDragged = false;
+		const el = e.currentTarget as HTMLElement;
+		const rect = el.getBoundingClientRect();
+		const touch = e.pointerType === 'touch';
+		pressed = { id, el, pointer: e.pointerId, startX: e.clientX, startY: e.clientY, offX: e.clientX - rect.left, offY: e.clientY - rect.top, x: e.clientX, y: e.clientY, ready: !touch };
+		if (touch) pressed.timer = window.setTimeout(() => pressed && startDrag(), 300);
+	}
+	function startDrag() {
+		if (!pressed) return;
+		pressed.ready = true;
+		dragging = pressed.id;
+		pressed.el.style.transition = '';
+		try {
+			pressed.el.setPointerCapture(pressed.pointer);
+		} catch {
+			/* the pointer can already be gone */
+		}
+	}
+	function move(e: PointerEvent) {
+		if (!pressed || e.pointerId !== pressed.pointer) return;
+		pressed.x = e.clientX;
+		pressed.y = e.clientY;
+		if (!dragging) {
+			const moved = Math.hypot(e.clientX - pressed.startX, e.clientY - pressed.startY);
+			if (!pressed.ready) {
+				if (moved > 8) release();
+				return;
+			}
+			if (moved < 4) return;
+			startDrag();
+		}
 		e.preventDefault();
-		dragging = id;
-		(e.currentTarget as Element).setPointerCapture(e.pointerId);
+		follow();
+		const grid = pressed.el.parentElement!.getBoundingClientRect();
+		const [px, py] = [e.clientX - grid.left, e.clientY - grid.top];
+		// Hit-test layout boxes, not on-screen ones, so a card sliding away can't swap straight back.
+		for (const other of pressed.el.parentElement!.querySelectorAll<HTMLElement>('[data-need]')) {
+			if (other === pressed.el) continue;
+			if (px < other.offsetLeft || px > other.offsetLeft + other.offsetWidth) continue;
+			if (py < other.offsetTop || py > other.offsetTop + other.offsetHeight) continue;
+			moveNeed(pressed.id, needsYou.findIndex((r) => r.id === other.dataset.need));
+			tick().then(follow);
+			break;
+		}
 	}
-	function drag(e: PointerEvent) {
-		if (!dragging) return;
-		const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-need]')?.dataset.need;
-		if (over && over !== dragging) moveNeed(dragging, needsYou.findIndex((r) => r.id === over));
+	/** Keeps the card under the pointer, measured from its slot in the grid. */
+	function follow() {
+		if (!pressed || !dragging) return;
+		const { el } = pressed;
+		const grid = el.parentElement!.getBoundingClientRect();
+		const x = pressed.x - pressed.offX - grid.left - el.offsetLeft;
+		const y = pressed.y - pressed.offY - grid.top - el.offsetTop;
+		el.style.translate = `${x}px ${y}px`;
 	}
-	function drop() {
+	function release() {
+		if (!pressed) return;
+		clearTimeout(pressed.timer);
+		const { el } = pressed;
+		pressed = null;
 		if (!dragging) return;
+		justDragged = true;
 		dragging = null;
+		if (!reduceMotion) el.style.transition = 'translate 220ms var(--curve-enter)';
+		el.style.translate = '';
 		saveNeedsOrder();
 	}
-	function nudge(e: KeyboardEvent, id: string) {
+	/** Touch scrolling has to be stopped in a non-passive listener, which Svelte's handlers aren't. */
+	function holdScroll(grid: HTMLElement) {
+		const stop = (e: TouchEvent) => dragging && e.preventDefault();
+		grid.addEventListener('touchmove', stop, { passive: false });
+		return () => grid.removeEventListener('touchmove', stop);
+	}
+	function swallowClick(e: MouseEvent) {
+		if (!justDragged) return;
+		justDragged = false;
+		e.stopPropagation();
+		e.preventDefault();
+	}
+	function cardKey(e: KeyboardEvent, id: string) {
+		if (e.target !== e.currentTarget) return;
+		if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			show(id);
+			return;
+		}
 		const step = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key];
 		if (!step) return;
 		e.preventDefault();
 		moveNeed(id, needsYou.findIndex((r) => r.id === id) + step);
 		saveNeedsOrder();
+		tick().then(() => document.querySelector<HTMLElement>(`[data-need="${id}"]`)?.focus());
 	}
 
 	function family(r: Rec, depth = 0): { thread: Rec; depth: number }[] {
@@ -375,35 +463,29 @@
 				{@render head('needs', 'Needs you', needsYou.length)}
 				<div class="fold" class:shut={collapsed.needs} inert={collapsed.needs}>
 					<div class="fold-inner">
-						<div class="grid needs">
+						<p id="needs-hint" class="hidden-hint">Press Enter to open. Drag a card, or use the arrow keys, to change the order.</p>
+						<div class="grid needs" {@attach holdScroll}>
 							{#each needsYou as r, i (r.id)}
-								<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 								<div
 									class="card tile s-{r.status}"
 									class:dragging={dragging === r.id}
 									data-need={r.id}
+									role="button"
+									tabindex="0"
+									aria-describedby="needs-hint"
 									style="--i: {Math.min(i, 8)}; {tint(r.project)}"
+									onclickcapture={swallowClick}
 									onclick={(e) => openCard(e, r.id)}
-									animate:reflow={{ duration: reduceMotion ? 0 : 200 }}
+									onkeydown={(e) => cardKey(e, r.id)}
+									onpointerdown={(e) => press(e, r.id)}
+									onpointermove={move}
+									onpointerup={release}
+									onpointercancel={release}
+									ontransitionend={(e) => e.propertyName === 'translate' && ((e.currentTarget as HTMLElement).style.transition = '')}
+									animate:reflow={{ duration: reduceMotion || dragging === r.id ? 0 : 220 }}
 								>
-									<span class="tile-top">
-										<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
-										<button
-											class="grip"
-											aria-label="Move {r.title}. Drag it, or use the arrow keys."
-											title="Drag to reorder"
-											onpointerdown={(e) => grab(e, r.id)}
-											onpointermove={drag}
-											onpointerup={drop}
-											onpointercancel={drop}
-											onkeydown={(e) => nudge(e, r.id)}
-										>
-											<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"
-												>{#each [3, 8, 13] as y (y)}<circle cx="2.5" cy={y} r="1.5" /><circle cx="7.5" cy={y} r="1.5" />{/each}</svg
-											>
-										</button>
-									</span>
-									<button class="tile-title clamp-2" onclick={() => show(r.id)}>{r.title}</button>
+									<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
+									<span class="tile-title clamp-2">{r.title}</span>
 									<span class="tile-ask small clamp-3">{r.next_actions[0]?.text ?? 'Open the thread to see what it needs.'}</span>
 									<span class="meta"><span class="proj-dot"></span>{r.project} | {ago(r.updated_at)}</span>
 								</div>
@@ -1296,36 +1378,26 @@
 		border-top: 3px solid var(--fill);
 		transition: transform 200ms var(--curve-enter), box-shadow 200ms ease;
 	}
-	.tile-top {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		align-self: stretch;
+	.grid.needs {
+		position: relative;
 	}
-	.grip {
-		display: grid;
-		place-items: center;
-		width: 2rem;
-		height: 2rem;
-		margin: -0.5rem -0.5rem -0.5rem 0;
-		border-radius: 6px;
-		color: var(--muted);
-		fill: currentColor;
-		cursor: grab;
-		touch-action: none;
-	}
-	.grip:hover,
-	.grip:focus-visible {
-		color: var(--strong);
-		background: var(--rule);
+	.grid.needs .tile {
+		user-select: none;
+		-webkit-user-select: none;
 	}
 	.tile.dragging {
-		z-index: 1;
-		box-shadow: var(--shadow-lift);
-		opacity: 0.9;
-	}
-	.tile.dragging .grip {
+		z-index: 2;
 		cursor: grabbing;
+		box-shadow: var(--shadow-lift);
+		transition: box-shadow 200ms ease;
+	}
+	.hidden-hint {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.tile-title {
 		text-align: left;
