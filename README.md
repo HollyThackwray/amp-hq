@@ -41,7 +41,7 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 ## What's on the page
 
 - **Menu:** a switch per project and Sync now. On a phone it opens from the Projects button.
-- **Morning brief:** one card with what finished, the top 5 threads that need you (in your order) and what went quiet since the HQ last stopped, covering at least the last 12 hours. Schedules aren't in it, because Amp doesn't let an access key list them.
+- **Morning brief:** one card with what finished, the top 5 threads that need you (in your order) and what went quiet since the HQ last stopped, covering at least the last 12 hours. Schedules aren't in it, because Amp's API can't list them.
 - **Top:** how many threads need you, how many are working and how many goals are open.
 - **Needs you:** a card per thread waiting on you, with what it's waiting for. Drag the cards, or use the arrow keys, to set their order.
 - **Goals:** grouped by Space, with threads outside a Space in their own group. A card per goal with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed. Click a card anywhere to open its details. Star a goal to pin it at the top as a full-width card with numbered key events.

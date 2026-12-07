@@ -494,7 +494,7 @@
 								{#if quiet.length}<a class="meta" href="#quiet">All {quiet.length} quiet threads</a>{/if}
 							</div>
 						</div>
-						<p class="meta">Schedules aren't shown, because Amp doesn't let an access key list them.</p>
+						<p class="meta">Schedules aren't shown, because Amp's API can't list them.</p>
 					</div>
 				</div>
 			</div>
