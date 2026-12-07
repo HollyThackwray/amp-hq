@@ -18,7 +18,7 @@ Running costs: a `b1.tiny` Box on 12 hours a day is $9 per 30 days at list price
 1. Click **Use this template** on GitHub and create your own repository. Clone it and run `pnpm install`.
    You should see pnpm finish without errors.
 2. Create an access key: in Amp, open [Settings, Security](https://ampcode.com/settings/security#access-token) and create an access token. Keep the page open; you paste the key in step 3.
-   The HQ needs to read your threads. The "Send" buttons also post messages to threads for you, after you confirm each one.
+   The HQ needs to read your threads. The "Send" buttons also post messages to threads for you, and "Archive in Amp" archives one, each after you confirm.
 3. Run `npm run setup` and answer the questions: your Amp username, the Box name, your time zone, the hours the Box runs, its size, which projects to show (as `owner/repo`), and your Amp colour palette.
    You should see the app build and deploy, then a hidden prompt for the access key, then `Done. Open https://hq--<username>.onamp.dev`.
 4. Open that URL.
@@ -46,7 +46,7 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 - **Goals:** a card per top-level thread with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed.
 - **These look related:** threads in the same project with overlapping topics. "Link and tell both" saves the link and, after you confirm the text, sends each thread a short note about the other.
 - **Last 14 days:** a bar per thread from when it started to its last update, coloured by state.
-- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, and Open in Amp.
+- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's API doesn't let access keys archive, so the HQ runs the Amp CLI on the Box with your key.
 
 Every section folds, and the HQ remembers which ones you folded.
 
@@ -87,7 +87,8 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 			"created_at": "...",
 			"updated_at": "...",
 			"subgoals": [{ "id": 1, "text": "...", "done": false }],
-			"unread": false
+			"unread": false,
+			"archived": false
 		}
 	]
 }

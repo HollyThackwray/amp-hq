@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
+import { promisify } from 'node:util';
 import { env } from '$env/dynamic/private';
 
 export type AgentState = 'working' | 'idle' | 'awaiting_approval' | 'error';
@@ -89,6 +92,30 @@ export function listMessages(id: string, cursor?: string) {
 	return call<{ messages: AmpMessage[]; nextCursor?: string }>(
 		`/threads/${encodeURIComponent(id)}/messages${query({ limit: 100, cursor })}`
 	);
+}
+
+/**
+ * Amp's API archives threads only for OAuth apps with a scope access keys can't get, so this runs
+ * the Amp CLI, which every Box has, signed in with the same key.
+ */
+export async function setArchived(id: string, archived: boolean) {
+	const token = env.HQ_AMP_TOKEN?.trim();
+	if (!token) throw new AmpError(401, 'HQ_AMP_TOKEN is not set');
+	const args = ['threads', 'archive', ...(archived ? [] : ['--unarchive']), id];
+	try {
+		await promisify(execFile)(env.HQ_AMP_CLI || 'amp', args, {
+			env: {
+				...process.env,
+				PATH: `${process.env.PATH ?? ''}:${homedir()}/.amp/bin`,
+				AMP_API_KEY: token,
+				AMP_URL: new URL(apiBase()).origin
+			},
+			timeout: 60_000
+		});
+	} catch (error) {
+		const detail = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
+		throw new AmpError(502, detail.slice(0, 300));
+	}
 }
 
 export function postMessage(id: string, message: string) {

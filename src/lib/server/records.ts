@@ -24,6 +24,7 @@ export interface HQRecord {
 	updated_at: string;
 	subgoals: { id: number; text: string; done: boolean }[];
 	unread: boolean;
+	archived: boolean;
 }
 
 export interface Suggestion {
@@ -121,7 +122,8 @@ export function listRecords(): HQRecord[] {
 				subgoals: subgoalRows
 					.filter((s) => s.thread_id === r.id)
 					.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) })),
-				unread: Boolean(r.unread)
+				unread: Boolean(r.unread),
+				archived: Boolean(r.archived)
 			};
 		})
 		.sort((x, y) => y.updated_at.localeCompare(x.updated_at));

@@ -67,6 +67,13 @@
 	} | null>(null);
 	let panel = $state<HTMLDialogElement>();
 	let confirmDialog = $state<HTMLDialogElement>();
+	let archiveDialog = $state<HTMLDialogElement>();
+	let archiving = $state<Rec | null>(null);
+
+	function askArchive(r: Rec) {
+		archiving = r;
+		archiveDialog?.showModal();
+	}
 
 	function show(id: string) {
 		openID = id;
@@ -200,6 +207,15 @@
 		{/if}
 		{#if form?.error}<p class="notice">{form.error}</p>{/if}
 		{#if form?.sent}<p class="notice ok">Sent to {form.sent} {form.sent === 1 ? 'thread' : 'threads'}.</p>{/if}
+		{#if form?.archived}
+			<form method="POST" action="?/archive" use:enhance class="notice ok undo">
+				<span>Archived “{byID.get(form.archived)?.title ?? form.archived}” in Amp.</span>
+				<input type="hidden" name="id" value={form.archived} />
+				<input type="hidden" name="archived" value="0" />
+				<input type="hidden" name="confirmed" value="1" />
+				<button class="btn ghost">Undo</button>
+			</form>
+		{/if}
 
 		<section class="stats" aria-label="At a glance">
 			<div class="card stat s-needs_you" class:hot={needsYou.length > 0} style="--i: 0">
@@ -598,6 +614,16 @@
 					<input type="hidden" name="id" value={open.id} />
 					<button class="btn ghost">Refresh</button>
 				</form>
+				{#if open.archived}
+					<form method="POST" action="?/archive" use:enhance class="push">
+						<input type="hidden" name="id" value={open.id} />
+						<input type="hidden" name="archived" value="0" />
+						<input type="hidden" name="confirmed" value="1" />
+						<button class="btn ghost">Unarchive in Amp</button>
+					</form>
+				{:else}
+					<button class="btn ghost push" onclick={() => askArchive(open)}>Archive in Amp</button>
+				{/if}
 			</footer>
 		</div>
 	{/if}
@@ -630,6 +656,34 @@
 			<div class="modal-foot">
 				<button type="button" class="btn ghost" onclick={() => confirmDialog?.close()}>Cancel</button>
 				<button class="btn primary">Send</button>
+			</div>
+		</form>
+	{/if}
+</dialog>
+
+<dialog class="modal" bind:this={archiveDialog} onclose={() => (archiving = null)} aria-labelledby="archive-title">
+	{#if archiving}
+		<form
+			method="POST"
+			action="?/archive"
+			class="modal-inner"
+			use:enhance={() =>
+				async ({ update }) => {
+					archiveDialog?.close();
+					panel?.close();
+					await update();
+				}}
+		>
+			<h2 id="archive-title">Archive “{archiving.title}”?</h2>
+			<p class="meta">
+				It leaves your thread list in Amp and moves to Done here. Its sub-threads stay as they are. You can unarchive it from
+				here or in Amp.
+			</p>
+			<input type="hidden" name="id" value={archiving.id} />
+			<input type="hidden" name="confirmed" value="1" />
+			<div class="modal-foot">
+				<button type="button" class="btn ghost" onclick={() => archiveDialog?.close()}>Cancel</button>
+				<button class="btn primary">Archive</button>
 			</div>
 		</form>
 	{/if}
@@ -808,6 +862,16 @@
 	.notice.ok {
 		background: var(--done-wash);
 		color: var(--done-text);
+	}
+	.notice.undo {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-block: 0.25rem;
+	}
+	.push {
+		margin-left: auto;
 	}
 
 	.stats {

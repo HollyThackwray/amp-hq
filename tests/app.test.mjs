@@ -1,7 +1,11 @@
 // Boots the production build (`pnpm build` runs first via `pnpm test`) against a mocked Amp API.
 // Plain JavaScript so svelte-check does not need the build output to exist.
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Server } from '../.svelte-kit/output/server/index.js';
 import { manifest } from '../.svelte-kit/output/server/manifest.js';
 
@@ -82,6 +86,10 @@ globalThis.fetch = async (input, init = {}) => {
 	return Response.json({ messages: thread.messages });
 };
 
+const cliLog = join(mkdtempSync(join(tmpdir(), 'amp-hq-test-')), 'cli.log');
+process.env.FAKE_AMP_LOG = cliLog;
+const cliCalls = () => (existsSync(cliLog) ? readFileSync(cliLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+
 const server = new Server(manifest);
 await server.init({
 	env: {
@@ -89,6 +97,7 @@ await server.init({
 		DATABASE_PATH: ':memory:',
 		HQ_AMP_TOKEN: 'test-token',
 		HQ_SYNC: 'off',
+		HQ_AMP_CLI: fileURLToPath(new URL('./fake-amp.mjs', import.meta.url)),
 		HQ_CONFIG: JSON.stringify({ app: { timeZone: 'Europe/Berlin', projects: ['acme/web'], theme: 'Reibey Red' } })
 	}
 });
@@ -188,6 +197,25 @@ test('sending needs the confirm flag, and declining sends nothing', async () => 
 	assert.equal(amp.posted.length, 0);
 	await post('send', { id, message: 'Add a test', confirmed: '1' });
 	assert.deepEqual(amp.posted, [{ id, message: 'Add a test' }]);
+});
+
+test('archiving needs the confirm flag, archives in Amp with the key, and undo unarchives', async () => {
+	const id = 'T-00000000-0000-4000-8000-000000000003';
+	assert.equal((await post('archive', { id })).status, 400);
+	assert.equal(cliCalls().length, 0, 'nothing runs before confirming');
+
+	await post('archive', { id, confirmed: '1' });
+	assert.deepEqual(cliCalls().at(-1), { args: ['threads', 'archive', id], key: 'test-token' });
+	let docs = await byTitle('Docs typo');
+	assert.equal(docs.archived, true);
+	assert.equal(docs.status, 'done');
+	assert.deepEqual(docs.next_actions, []);
+
+	await post('archive', { id, archived: '0', confirmed: '1' });
+	assert.deepEqual(cliCalls().at(-1).args, ['threads', 'archive', '--unarchive', id]);
+	docs = await byTitle('Docs typo');
+	assert.equal(docs.archived, false);
+	assert.equal(docs.status, 'needs_you');
 });
 
 test('link and tell both saves the link and posts one note to each thread', async () => {

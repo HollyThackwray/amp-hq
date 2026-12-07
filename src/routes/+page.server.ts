@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { config } from '$lib/server/config';
-import { hasToken, postMessage } from '$lib/server/amp';
+import { hasToken, postMessage, setArchived } from '$lib/server/amp';
 import { lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
 import { refreshThread, syncOnce, syncStatus } from '$lib/server/sync';
 import type { Actions, PageServerLoad } from './$types';
@@ -133,6 +133,22 @@ export const actions: Actions = {
 			return fail(502, { error: `Amp refused the message: ${error instanceof Error ? error.message : error}` });
 		}
 		return { sent: ids.length };
+	},
+
+	archive: async ({ request }) => {
+		const data = await request.formData();
+		const id = field(data, 'id', 100);
+		const archived = data.get('archived') !== '0';
+		if (!threadExists(id)) return fail(404, { error: 'Unknown thread.' });
+		if (data.get('confirmed') !== '1') return fail(400, { error: 'Confirm before archiving.' });
+		try {
+			await setArchived(id, archived);
+		} catch (error) {
+			return fail(502, { error: `Amp refused: ${error instanceof Error ? error.message : error}` });
+		}
+		db.prepare('UPDATE threads SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id);
+		if (!archived) await refreshThread({ id }).catch(() => undefined);
+		return { archived: archived ? id : undefined };
 	},
 
 	refresh: async ({ request }) => {
