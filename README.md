@@ -46,7 +46,7 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 - **Goals:** a card per top-level thread with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed.
 - **These look related:** threads in the same project with overlapping topics. "Link and tell both" saves the link and, after you confirm the text, sends each thread a short note about the other.
 - **Last 14 days:** a bar per thread from when it started to its last update, coloured by state.
-- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's API doesn't let access keys archive, so the HQ runs the Amp CLI on the Box with your key.
+- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's public API doesn't let access keys archive, so the HQ makes the same call as `amp threads archive`, which isn't a documented API and may change.
 
 Every section folds, and the HQ remembers which ones you folded.
 

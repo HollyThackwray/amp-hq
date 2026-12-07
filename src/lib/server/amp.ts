@@ -1,6 +1,3 @@
-import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
-import { promisify } from 'node:util';
 import { env } from '$env/dynamic/private';
 
 export type AgentState = 'working' | 'idle' | 'awaiting_approval' | 'error';
@@ -95,26 +92,21 @@ export function listMessages(id: string, cursor?: string) {
 }
 
 /**
- * Amp's API archives threads only for OAuth apps with a scope access keys can't get, so this runs
- * the Amp CLI, which every Box has, signed in with the same key.
+ * The public API archives threads only for OAuth apps with a scope access keys can't get, so this
+ * makes the same call `amp threads archive` makes with an access key. It is not a documented API.
  */
 export async function setArchived(id: string, archived: boolean) {
 	const token = env.HQ_AMP_TOKEN?.trim();
 	if (!token) throw new AmpError(401, 'HQ_AMP_TOKEN is not set');
-	const args = ['threads', 'archive', ...(archived ? [] : ['--unarchive']), id];
-	try {
-		await promisify(execFile)(env.HQ_AMP_CLI || 'amp', args, {
-			env: {
-				...process.env,
-				PATH: `${process.env.PATH ?? ''}:${homedir()}/.amp/bin`,
-				AMP_API_KEY: token,
-				AMP_URL: new URL(apiBase()).origin
-			},
-			timeout: 60_000
-		});
-	} catch (error) {
-		const detail = (error as { stderr?: string }).stderr?.trim() || (error as Error).message;
-		throw new AmpError(502, detail.slice(0, 300));
+	const response = await fetch(`${new URL(apiBase()).origin}/api/internal?archiveThread`, {
+		method: 'POST',
+		headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+		body: JSON.stringify({ method: 'archiveThread', params: { thread: id, archived } }),
+		signal: AbortSignal.timeout(30_000)
+	});
+	const body = await response.text().catch(() => '');
+	if (!response.ok || /"ok"\s*:\s*false/.test(body)) {
+		throw new AmpError(response.status, `${response.status} ${body.slice(0, 300)}`);
 	}
 }
 
