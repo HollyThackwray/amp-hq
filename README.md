@@ -18,7 +18,7 @@ Running costs: a `b1.tiny` Box on 12 hours a day is $9 per 30 days at list price
 1. Click **Use this template** on GitHub and create your own repository. Clone it and run `pnpm install`.
    You should see pnpm finish without errors.
 2. Create an access key: in Amp, open [Settings, Security](https://ampcode.com/settings/security#access-token) and create an access token. Keep the page open; you paste the key in step 3.
-   The HQ needs to read your threads. The "Send" buttons also post messages to threads for you, and "Archive in Amp" archives one, each after you confirm.
+   The HQ needs to read your threads. The "Send" buttons also post messages to threads for you, after you confirm each one.
 3. Run `npm run setup` and answer the questions: your Amp username, the Box name, your time zone, the hours the Box runs, its size, which projects to show (as `owner/repo`), and your Amp colour palette.
    You should see the app build and deploy, then a hidden prompt for the access key, then `Done. Open https://hq--<username>.onamp.dev`.
 4. Open that URL.
@@ -47,7 +47,7 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 - **Project colours:** each project gets a colour from a set of eight that go together, shown on its cards, timeline rows and details. Click the dot next to a project in the menu to pick another.
 - **These look related:** threads in the same project with overlapping topics. "Link and tell both" saves the link and, after you confirm the text, sends each thread a short note about the other.
 - **Last 14 days:** a bar per thread from when it started to its last update, coloured by state.
-- **Details:** a panel from the right that fits the window. On the left: the goal (editable), what happened, and the goal timeline with every sub-thread and its key events. On the right: next actions with a Send button, sub-goals (every sub-thread the goal started, finished and archived ones included, each with its outcome, plus ones you add by hand), links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's public API doesn't let access keys archive, so the HQ makes the same call as `amp threads archive`, which isn't a documented API and may change.
+- **Details:** a panel from the right that fits the window. On the left: the goal (editable), what happened, and the goal timeline with every sub-thread and its key events. On the right: next actions with a Send button, sub-goals (every sub-thread the goal started, finished and archived ones included, each with its outcome, plus ones you add by hand), links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archive in Amp asks first. Amp doesn't let access keys archive threads, so when it refuses, the HQ links you to the thread in Amp to archive it there, and shows it as Done after its next sync.
 
 Every section folds, and the HQ remembers which ones you folded.
 
@@ -99,9 +99,9 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 
 ## Design
 
-The look follows the design language of [Foundry](https://github.com/steddle/foundry) (MIT): Spectral for headings and figures, Chivo for text.
+The look follows the design language of [Foundry](https://github.com/steddle/foundry) (MIT): Spectral for headings and figures, Chivo for text. The fonts in `static/fonts` are under the SIL Open Font License; their licence files sit beside them.
 
-The colours follow your Amp colour palette, which you pick in [Settings, Appearance](https://ampcode.com/settings/appearance#color-palette). Amp's API doesn't share that choice, so set the same one as `theme` in `hq.config.json`: `daydream`, `deadpan`, `reibey-red`, `remarkable-dusk`, `downtown`, `glass-steagall-blue` or `lights-out`. Light or dark follows your device. The fonts in `static/fonts` are under the SIL Open Font License; their licence files sit beside them.
+The colours follow your Amp colour palette, which you pick in [Settings, Appearance](https://ampcode.com/settings/appearance#color-palette). Amp's API doesn't share that choice, so set the same one as `theme` in `hq.config.json`: `daydream`, `deadpan`, `reibey-red`, `remarkable-dusk`, `downtown`, `glass-steagall-blue` or `lights-out`. Light or dark follows your device.
 
 ## Develop
 
