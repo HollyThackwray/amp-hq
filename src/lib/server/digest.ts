@@ -18,6 +18,22 @@ export function messageText(content: Content): string {
 		.join('\n\n');
 }
 
+/**
+ * Threads a thread started, from the results of its create_thread calls, which say "Created thread
+ * T-...". The parent's history is the only place that still lists children that were archived.
+ */
+export function startedThreads(messages: { content: Content }[]): string[] {
+	const ids = new Set<string>();
+	for (const message of messages) {
+		if (typeof message.content === 'string') continue;
+		for (const part of message.content) {
+			if (part.type !== 'tool_result') continue;
+			for (const match of JSON.stringify(part).matchAll(/Created thread (T-[0-9a-f-]{36})/g)) ids.add(match[1]);
+		}
+	}
+	return [...ids];
+}
+
 const SUGGESTED = /<suggested-replies>([\s\S]*?)<\/suggested-replies>/i;
 
 export function suggestedReplies(text: string): string[] {

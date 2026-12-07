@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { hasToken, postMessage, setArchived, threadURL } from '$lib/server/amp';
-import { lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
+import { PROJECT_COLORS, lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
 import { refreshThread, syncOnce, syncStatus } from '$lib/server/sync';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,6 +11,7 @@ export const load: PageServerLoad = () => {
 	return {
 		records,
 		projects: projectToggles(records),
+		projectColors: PROJECT_COLORS,
 		suggestions: suggestLinks(records),
 		catchup: lastCatchup(),
 		sync: syncStatus(),
@@ -38,6 +39,13 @@ export const actions: Actions = {
 		db.prepare(
 			'INSERT INTO projects (name, enabled) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled'
 		).run(name, enabled);
+	},
+
+	projectColor: async ({ request }) => {
+		const data = await request.formData();
+		const color = Number(data.get('color'));
+		if (!Number.isInteger(color) || color < 0 || color >= PROJECT_COLORS) return fail(400, { error: 'Pick a colour from the list.' });
+		db.prepare('UPDATE projects SET color = ? WHERE name = ?').run(color, field(data, 'name', 300));
 	},
 
 	goal: async ({ request }) => {

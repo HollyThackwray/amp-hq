@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS links (
 
 CREATE TABLE IF NOT EXISTS projects (
 	name    TEXT PRIMARY KEY,
-	enabled INTEGER NOT NULL
+	enabled INTEGER NOT NULL,
+	color   INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS sent (
@@ -75,8 +76,9 @@ function open(): DatabaseSync {
 	if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
 	const db = new DatabaseSync(path);
 	db.exec(SCHEMA);
-	const columns = (db.prepare('PRAGMA table_info(threads)').all() as { name: string }[]).map((c) => c.name);
-	if (!columns.includes('starred')) db.exec('ALTER TABLE threads ADD COLUMN starred INTEGER NOT NULL DEFAULT 0');
+	const columns = (table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+	if (!columns('threads').includes('starred')) db.exec('ALTER TABLE threads ADD COLUMN starred INTEGER NOT NULL DEFAULT 0');
+	if (!columns('projects').includes('color')) db.exec('ALTER TABLE projects ADD COLUMN color INTEGER');
 	return db;
 }
 

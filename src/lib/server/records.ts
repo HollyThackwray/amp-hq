@@ -84,6 +84,17 @@ export function listRecords(): HQRecord[] {
 			current = parent ? byID.get(parent) : undefined;
 		}
 	}
+	// Every sub-thread of a kept goal stays too, however old, so the goal shows all its sub-goals.
+	for (let depth = 0, grew = true; grew && depth < 20; depth++) {
+		grew = false;
+		for (const r of rows) {
+			const parent = parentOf(r);
+			if (!keep.has(r.id) && parent && keep.has(parent)) {
+				keep.add(r.id);
+				grew = true;
+			}
+		}
+	}
 
 	const linkRows = db.prepare(`SELECT a, b FROM links WHERE status = 'accepted'`).all() as {
 		a: string;
@@ -153,22 +164,37 @@ export function suggestLinks(records: HQRecord[]): Suggestion[] {
 	return out.slice(0, 10);
 }
 
-export function projectToggles(records: HQRecord[]): { name: string; enabled: boolean; count: number }[] {
+/** How many colours the page's project palette has; the page defines them as --project-0 and up. */
+export const PROJECT_COLORS = 8;
+
+/**
+ * Each project with its switch and colour. A project gets the palette's least-used colour the
+ * first time it shows up, and keeps it until the user picks another.
+ */
+export function projectToggles(records: HQRecord[]): { name: string; enabled: boolean; count: number; color: number }[] {
 	const saved = new Map(
-		(db.prepare('SELECT name, enabled FROM projects').all() as { name: string; enabled: number }[]).map((p) => [
-			p.name,
-			Boolean(p.enabled)
-		])
+		(db.prepare('SELECT name, enabled, color FROM projects').all() as { name: string; enabled: number | null; color: number | null }[]).map(
+			(p) => [p.name, p]
+		)
 	);
 	const counts = new Map<string, number>();
 	for (const r of records) counts.set(r.project, (counts.get(r.project) ?? 0) + 1);
+	const used = Array.from({ length: PROJECT_COLORS }, (_, i) => [...saved.values()].filter((p) => p.color === i).length);
+	const fallback = (name: string) => config.projects.length === 0 || config.projects.includes(name);
 	return [...counts.entries()]
 		.sort((a, b) => b[1] - a[1])
-		.map(([name, count]) => ({
-			name,
-			count,
-			enabled: saved.get(name) ?? (config.projects.length === 0 || config.projects.includes(name))
-		}));
+		.map(([name, count]) => {
+			const row = saved.get(name);
+			let color = row?.color ?? null;
+			if (color === null) {
+				color = used.indexOf(Math.min(...used));
+				used[color]++;
+				db.prepare(
+					'INSERT INTO projects (name, enabled, color) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET color = excluded.color'
+				).run(name, fallback(name) ? 1 : 0, color);
+			}
+			return { name, count, color, enabled: row ? Boolean(row.enabled) : fallback(name) };
+		});
 }
 
 export function lastCatchup(): Catchup | null {

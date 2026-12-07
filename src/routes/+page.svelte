@@ -35,6 +35,17 @@
 	let needsYou = $derived(visible.filter((r) => r.status === 'needs_you' || r.status === 'error'));
 	let working = $derived(visible.filter((r) => r.status === 'working'));
 	let suggestions = $derived(data.suggestions.filter((s) => visibleIDs.has(s.a) && visibleIDs.has(s.b)));
+	let colorOf = $derived(new Map(data.projects.map((p) => [p.name, p.color])));
+
+	function tint(project: string) {
+		return `--project: var(--project-${colorOf.get(project) ?? 0})`;
+	}
+
+	/** A click anywhere on a card opens its panel, except on the card's own buttons and links. */
+	function openCard(e: MouseEvent, id: string) {
+		if ((e.target as Element).closest('button, a, form, input, textarea, summary')) return;
+		show(id);
+	}
 
 	function family(r: Rec, depth = 0): { thread: Rec; depth: number }[] {
 		return [{ thread: r, depth }, ...(children.get(r.id) ?? []).flatMap((kid) => family(kid, depth + 1))];
@@ -197,15 +208,35 @@
 		<nav class="rail-projects" aria-label="Projects">
 			<p class="rail-label">Projects</p>
 			{#each data.projects as project (project.name)}
-				<form method="POST" action="?/project" use:enhance>
-					<input type="hidden" name="name" value={project.name} />
-					<input type="hidden" name="enabled" value={project.enabled ? '0' : '1'} />
-					<button class="project" class:on={project.enabled} aria-pressed={project.enabled}>
-						<span class="switch" aria-hidden="true"></span>
-						<span class="project-name">{project.name}</span>
-						<span class="count">{project.count}</span>
-					</button>
-				</form>
+				<div class="project-row" style={tint(project.name)}>
+					<form method="POST" action="?/project" use:enhance>
+						<input type="hidden" name="name" value={project.name} />
+						<input type="hidden" name="enabled" value={project.enabled ? '0' : '1'} />
+						<button class="project" class:on={project.enabled} aria-pressed={project.enabled}>
+							<span class="switch" aria-hidden="true"></span>
+							<span class="project-name">{project.name}</span>
+							<span class="count">{project.count}</span>
+						</button>
+					</form>
+					<details class="swatch-pick">
+						<summary aria-label="Colour for {project.name}"><span class="swatch"></span></summary>
+						<div class="swatches">
+							{#each Array.from({ length: data.projectColors }, (_, c) => c) as c (c)}
+								<form method="POST" action="?/projectColor" use:enhance>
+									<input type="hidden" name="name" value={project.name} />
+									<input type="hidden" name="color" value={c} />
+									<button
+										class="swatch"
+										class:on={c === project.color}
+										style="--project: var(--project-{c})"
+										aria-label="Colour {c + 1}"
+										onclick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+									></button>
+								</form>
+							{/each}
+						</div>
+					</details>
+				</div>
 			{:else}
 				<p class="meta">Projects appear after the first sync.</p>
 			{/each}
@@ -288,11 +319,11 @@
 					<div class="fold-inner">
 						<div class="grid needs">
 							{#each needsYou as r, i (r.id)}
-								<button class="card tile s-{r.status}" style="--i: {Math.min(i, 8)}" onclick={() => show(r.id)}>
+								<button class="card tile s-{r.status}" style="--i: {Math.min(i, 8)}; {tint(r.project)}" onclick={() => show(r.id)}>
 									<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
 									<span class="tile-title clamp-2">{r.title}</span>
 									<span class="tile-ask small clamp-3">{r.next_actions[0]?.text ?? 'Open the thread to see what it needs.'}</span>
-									<span class="meta">{r.project} | {ago(r.updated_at)}</span>
+									<span class="meta"><span class="proj-dot"></span>{r.project} | {ago(r.updated_at)}</span>
 								</button>
 							{/each}
 						</div>
@@ -403,7 +434,7 @@
 									{/each}
 								</div>
 								{#each rows as { thread: t, depth } (t.id)}
-									<button class="tl-label" class:sub={depth > 0} style="--depth: {depth}" onclick={() => show(t.id)}>{t.title}</button>
+									<button class="tl-label" class:sub={depth > 0} style="--depth: {depth}; {tint(t.project)}" onclick={() => show(t.id)}>{t.title}</button>
 									<div class="tl-track">
 										<button
 											class="bar s-{t.status}"
@@ -444,7 +475,8 @@
 	{@const fam = family(r)}
 	{@const kids = fam.slice(1)}
 	{@const scale = span(fam)}
-	<article class="card goal s-{r.status}" style="--i: {Math.min(i, 8)}">
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<article class="card goal s-{r.status}" style="--i: {Math.min(i, 8)}; {tint(r.project)}" onclick={(e) => openCard(e, r.id)}>
 		<div class="goal-top">
 			<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
 			<span class="goal-top-end">
@@ -455,7 +487,7 @@
 		<button class="goal-title" onclick={() => show(r.id)}>
 			<h3 class="clamp-2">{r.goal || r.title}</h3>
 		</button>
-		<p class="meta clamp-2">{r.title} | {r.project}</p>
+		<p class="meta clamp-2"><span class="proj-dot"></span>{r.project} | {r.title}</p>
 		{#if r.summary}<p class="small clamp-3 goal-summary">{r.summary}</p>{/if}
 
 		<div class="mini" aria-label="Timeline of this goal">
@@ -493,7 +525,6 @@
 		{/if}
 
 		<div class="goal-foot">
-			<button class="btn" onclick={() => show(r.id)}>Details</button>
 			{#if r.next_actions[0]?.send}
 				<button
 					class="btn primary"
@@ -524,12 +555,9 @@
 {/snippet}
 
 {#snippet starredCard(r: Rec, i: number)}
-	{@const fam = family(r)}
-	{@const lanes = fam.slice(0, 6)}
-	{@const scale = span(fam)}
-	{@const ev = events(r, fam, scale.at)}
 	{@const subDone = r.subgoals.filter((s) => s.done).length}
-	<article class="card goal wide s-{r.status}" style="--i: {Math.min(i, 8)}">
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+	<article class="card goal wide s-{r.status}" style="--i: {Math.min(i, 8)}; {tint(r.project)}" onclick={(e) => openCard(e, r.id)}>
 		<div class="wide-info">
 			<div class="goal-top">
 				<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
@@ -541,7 +569,7 @@
 			<button class="goal-title" onclick={() => show(r.id)}>
 				<h3>{r.goal || r.title}</h3>
 			</button>
-			<p class="meta">{r.title} | {r.project} | started {fmt(r.created_at)}</p>
+			<p class="meta"><span class="proj-dot"></span>{r.project} | {r.title} | started {fmt(r.created_at)}</p>
 			{#if r.summary}<p class="small goal-summary">{r.summary}</p>{/if}
 
 			{#if r.next_actions.length}
@@ -571,59 +599,69 @@
 			{/if}
 
 			<div class="goal-foot">
-				<button class="btn" onclick={() => show(r.id)}>Details</button>
 				<a class="btn ghost" href={r.url} target="_blank" rel="noopener">Open in Amp</a>
 			</div>
 		</div>
 
-		<div class="big" aria-label="Timeline of this goal">
-			<div class="big-plot" style="--rows: {lanes.length}">
-				<div class="big-guides" aria-hidden="true">
-					{#each ev as e, n (n)}
-						<span class="big-guide" style="left: {e.x}%"></span>
-						<span class="big-mark" style="left: {e.x}%; --level: {e.level}">{n + 1}</span>
-					{/each}
-				</div>
-				{#each lanes as { thread: t, depth } (t.id)}
-					<button class="big-label meta" class:sub={depth > 0} onclick={() => show(t.id)}>{t.title}</button>
-					<div class="big-lane">
-						<span
-							class="mini-bar s-{t.status}"
-							class:sub={depth > 0}
-							style="margin-left: {scale.at(t.created_at)}%; width: max(4px, {scale.at(t.updated_at) - scale.at(t.created_at)}%)"
-							title="{t.title}: {STATUS_LABEL[t.status]}"
-						></span>
-					</div>
-				{/each}
-				<div class="big-axis meta">
-					{#each scale.ticks as tick, n (n)}<span>{tick}</span>{/each}<span>Now</span>
-				</div>
-			</div>
-			{#if fam.length > lanes.length}<p class="meta">and {fam.length - lanes.length} more sub-threads</p>{/if}
-
-			<ol class="events">
-				{#each ev as e, n (n)}
-					<li>
-						<span class="ev-n">{n + 1}</span>
-						<span class="ev-text">
-							<span class="meta">{e.label} | {fmt(e.at)}</span>
-							{#if e.detail}<span class="small clamp-2">{e.detail}</span>{/if}
-						</span>
-					</li>
-				{/each}
-			</ol>
-		</div>
+		{@render timeline(r, 6)}
 	</article>
+{/snippet}
+
+{#snippet timeline(r: Rec, maxLanes: number)}
+	{@const fam = family(r)}
+	{@const lanes = fam.slice(0, maxLanes)}
+	{@const scale = span(fam)}
+	{@const ev = events(r, fam, scale.at)}
+	<div class="big" aria-label="Timeline of this goal">
+		<div class="big-plot">
+			<div class="big-guides" aria-hidden="true">
+				{#each ev as e, n (n)}
+					<span class="big-guide" style="left: {e.x}%"></span>
+					<span class="big-mark" style="left: {e.x}%; --level: {e.level}">{n + 1}</span>
+				{/each}
+			</div>
+			{#each lanes as { thread: t, depth } (t.id)}
+				<button class="big-label meta" class:sub={depth > 0} onclick={() => show(t.id)}>{t.title}</button>
+				<div class="big-lane">
+					<span
+						class="mini-bar s-{t.status}"
+						class:sub={depth > 0}
+						style="margin-left: {scale.at(t.created_at)}%; width: max(4px, {scale.at(t.updated_at) - scale.at(t.created_at)}%)"
+						title="{t.title}: {STATUS_LABEL[t.status]}"
+					></span>
+				</div>
+			{/each}
+			<div class="big-axis meta">
+				{#each scale.ticks as tick, n (n)}<span>{tick}</span>{/each}<span>Now</span>
+			</div>
+		</div>
+		{#if fam.length > lanes.length}<p class="meta">and {fam.length - lanes.length} more sub-threads, all in the panel</p>{/if}
+
+		<ol class="events">
+			{#each ev as e, n (n)}
+				<li>
+					<span class="ev-n">{n + 1}</span>
+					<span class="ev-text">
+						<span class="meta">{e.label} | {fmt(e.at)}</span>
+						{#if e.detail}<span class="small clamp-2">{e.detail}</span>{/if}
+					</span>
+				</li>
+			{/each}
+		</ol>
+	</div>
 {/snippet}
 
 <dialog class="panel" bind:this={panel} onclose={() => (openID = null)} aria-labelledby="panel-title" onclick={(e) => e.target === panel && panel?.close()}>
 	{#if open}
-		<div class="panel-inner s-{open.status}">
+		{@const kids = family(open).slice(1)}
+		{@const total = kids.length + open.subgoals.length}
+		{@const finished = kids.filter((k) => k.thread.status === 'done').length + open.subgoals.filter((s) => s.done).length}
+		<div class="panel-inner s-{open.status}" style={tint(open.project)}>
 			<header class="panel-head">
 				<div class="panel-title">
 					<span class="badge"><span class="dot"></span>{STATUS_LABEL[open.status]}</span>
 					<h2 id="panel-title">{open.title}</h2>
-					<p class="meta">{open.project} | updated {fmt(open.updated_at)}</p>
+					<p class="meta"><span class="proj-dot"></span>{open.project} | updated {fmt(open.updated_at)}</p>
 				</div>
 				<button class="btn" onclick={() => panel?.close()}>Close</button>
 			</header>
@@ -637,6 +675,7 @@
 							<input name="goal" value={open.goal} maxlength="300" aria-label="Goal" />
 							<button class="btn">Save</button>
 						</form>
+						{#if open.goal_history.length}
 						<ol class="story">
 							{#each story(open) as step, i (i)}
 								<li class:current={step.current}>
@@ -653,6 +692,7 @@
 								</li>
 							{/each}
 						</ol>
+						{/if}
 					</section>
 
 					<section class="block">
@@ -660,6 +700,13 @@
 						<p>{open.summary || 'Nothing to summarise yet, because the thread has no answer. Open it in Amp to see its state.'}</p>
 					</section>
 
+					<section class="block grow">
+						<h3>Goal timeline</h3>
+						{@render timeline(open, Infinity)}
+					</section>
+				</div>
+
+				<div class="panel-col">
 					<section class="block">
 						<h3>Next actions</h3>
 						{#if open.next_actions.length}
@@ -678,11 +725,29 @@
 						{/if}
 						<button class="btn spaced" onclick={() => askSend({ ids: [open!.id], messages: [''], label: 'Write to the thread' })}>Write a message</button>
 					</section>
-				</div>
 
-				<div class="panel-col">
-					<section class="block card-ish">
-						<h3>Sub-goals</h3>
+					<section class="block grow">
+						<h3>Sub-goals {#if total}<span class="count">{finished} of {total} done</span>{/if}</h3>
+						{#if kids.length}
+							<ul class="subgoals">
+								{#each kids as { thread: kid, depth } (kid.id)}
+									<li style="--depth: {depth - 1}">
+										<button class="subgoal" onclick={() => show(kid.id)}>
+											<span class="dot s-{kid.status}"></span>
+											<span class="subgoal-text">
+												<span class="subgoal-title">{kid.title}</span>
+												{#if kid.summary}<span class="small clamp-2">{kid.summary}</span>{/if}
+												<span class="meta"
+													>{STATUS_LABEL[kid.status]}{kid.archived ? ', archived' : ''} | {day(Date.parse(kid.created_at))} to {day(
+														Date.parse(kid.updated_at)
+													)}</span
+												>
+											</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
 						{#if open.subgoals.length}
 							<ul class="actions-list">
 								{#each open.subgoals as s (s.id)}
@@ -710,23 +775,7 @@
 						</form>
 					</section>
 
-					{#if (children.get(open.id) ?? []).length}
-						<section class="block card-ish">
-							<h3>Sub-threads</h3>
-							<ul class="kids">
-								{#each children.get(open.id) ?? [] as kid (kid.id)}
-									<li>
-										<button class="kid" onclick={() => show(kid.id)}>
-											<span class="dot s-{kid.status}"></span><span class="kid-title">{kid.title}</span>
-											<span class="meta">{STATUS_LABEL[kid.status]}</span>
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</section>
-					{/if}
-
-					<section class="block card-ish">
+					<section class="block">
 						<h3>Linked threads</h3>
 						{#if open.links.length}
 							<ul class="actions-list">
@@ -747,10 +796,7 @@
 							<input name="b" placeholder="Paste a thread URL or ID" aria-label="Thread to link" />
 							<button class="btn" name="decision" value="accept">Link</button>
 						</form>
-					</section>
-
-					<section class="block card-ish">
-						<h3>Belongs under</h3>
+						<p class="meta">Belongs under</p>
 						<form method="POST" action="?/parent" use:enhance={() => ({ update }) => update({ reset: false })} class="inline">
 							<input type="hidden" name="id" value={open.id} />
 							<input name="parent" value={open.parent ?? ''} placeholder="Paste a Space or thread URL" aria-label="Parent thread" />
@@ -1610,8 +1656,8 @@
 	.panel {
 		margin: 0 0 0 auto;
 		padding: 0;
-		width: 100vw;
-		max-width: 72rem;
+		width: 100%;
+		max-width: min(84rem, 100%);
 		height: 100dvh;
 		max-height: 100dvh;
 		border: 0;
@@ -1687,7 +1733,139 @@
 		border-radius: var(--radius);
 	}
 	.block h3 {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
 		font-size: var(--text-h3);
+	}
+	.block {
+		padding: 1rem 1.125rem;
+	}
+	.subgoals {
+		display: grid;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.subgoals li {
+		padding-left: calc(var(--depth, 0) * 1rem);
+		border-top: 1px solid var(--rule);
+	}
+	.subgoals li:first-child {
+		border-top: 0;
+	}
+	.subgoal {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.6rem;
+		width: 100%;
+		padding: 0.6rem 0.25rem;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		text-align: left;
+		cursor: pointer;
+	}
+	.subgoal .dot {
+		margin-top: 0.45rem;
+	}
+	.subgoal-text {
+		display: grid;
+		gap: 0.1rem;
+		min-width: 0;
+	}
+	.subgoal-title {
+		color: var(--strong);
+		font-weight: 500;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.subgoal:hover {
+			background: var(--sunken);
+		}
+	}
+
+	.goal,
+	.tile {
+		border-left: 3px solid var(--project, var(--rule));
+	}
+	.goal {
+		cursor: pointer;
+	}
+	.proj-dot {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.35rem;
+		border-radius: 50%;
+		background: var(--project);
+	}
+	.tl-label::before {
+		content: '';
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.4rem;
+		border-radius: 50%;
+		background: var(--project);
+	}
+	.panel-head {
+		border-left: 4px solid var(--project);
+	}
+
+	.project-row {
+		display: flex;
+		align-items: center;
+	}
+	.project-row > form {
+		flex: 1;
+		min-width: 0;
+	}
+	.swatch-pick {
+		position: relative;
+	}
+	.swatch-pick summary {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.75rem;
+		list-style: none;
+		cursor: pointer;
+	}
+	.swatch-pick summary::-webkit-details-marker {
+		display: none;
+	}
+	.swatch {
+		display: block;
+		width: 0.875rem;
+		height: 0.875rem;
+		padding: 0;
+		border: 2px solid transparent;
+		border-radius: 50%;
+		background: var(--project);
+		cursor: pointer;
+	}
+	.swatches {
+		position: absolute;
+		right: 0;
+		top: 100%;
+		z-index: 5;
+		display: grid;
+		grid-template-columns: repeat(4, 2rem);
+		gap: 0.4rem;
+		padding: 0.6rem;
+		background: var(--card);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow-lift);
+		animation: rise-in 150ms var(--curve-enter) both;
+	}
+	.swatches .swatch {
+		width: 2rem;
+		height: 2rem;
+	}
+	.swatches .swatch.on {
+		border-color: var(--strong);
+		box-shadow: inset 0 0 0 2px var(--card);
 	}
 	.panel-foot {
 		display: flex;
@@ -1865,10 +2043,28 @@
 		.grid.related {
 			grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
 		}
+		/* The panel fits the window: each column fills the height and only its long list scrolls. */
 		.panel-body {
 			grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-			padding: 1.5rem;
+			grid-template-rows: minmax(0, 1fr);
+			overflow: hidden;
+			padding: 1.25rem 1.5rem;
 			gap: 1.25rem;
+		}
+		.panel-col {
+			display: flex;
+			flex-direction: column;
+			min-height: 0;
+			overflow-y: auto;
+		}
+		.panel-col > .block {
+			flex: none;
+		}
+		.panel-col > .block.grow {
+			flex: 1 1 0;
+			min-height: 12rem;
+			overflow-y: auto;
+			align-content: start;
 		}
 		.panel-head,
 		.panel-foot {

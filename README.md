@@ -43,10 +43,11 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 - **Menu:** a switch per project and Sync now. On a phone it opens from the Projects button.
 - **Top:** how many threads need you, how many are working, how many goals are open, and what changed since the last time the HQ was off.
 - **Needs you:** a card per thread waiting on you, with what it's waiting for.
-- **Goals:** a card per top-level thread with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed.
+- **Goals:** a card per top-level thread with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed. Click a card anywhere to open its details. Star a goal to pin it at the top as a full-width card with numbered key events.
+- **Project colours:** each project gets a colour from a set of eight that go together, shown on its cards, timeline rows and details. Click the dot next to a project in the menu to pick another.
 - **These look related:** threads in the same project with overlapping topics. "Link and tell both" saves the link and, after you confirm the text, sends each thread a short note about the other.
 - **Last 14 days:** a bar per thread from when it started to its last update, coloured by state.
-- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's public API doesn't let access keys archive, so the HQ makes the same call as `amp threads archive`, which isn't a documented API and may change.
+- **Details:** a panel from the right that fits the window. On the left: the goal (editable), what happened, and the goal timeline with every sub-thread and its key events. On the right: next actions with a Send button, sub-goals (every sub-thread the goal started, finished and archived ones included, each with its outcome, plus ones you add by hand), links, the Space or thread it belongs under, Open in Amp, and Archive in Amp. Archiving asks first, moves the goal to Done, and offers Undo. Amp's public API doesn't let access keys archive, so the HQ makes the same call as `amp threads archive`, which isn't a documented API and may change.
 
 Every section folds, and the HQ remembers which ones you folded.
 
@@ -57,7 +58,8 @@ Nothing is ever sent to a thread without you pressing Send in a confirm step.
 - **Threads** come from `GET /api/v2/user/threads`, details from `/threads/{id}/metadata`, and messages from `/threads/{id}/messages`. The HQ remembers the last message it read in each thread and reads only newer ones.
 - **Projects** come from the repository each thread started in, as `owner/repo`. Threads without one show as "No repository".
 - **Spaces and sub-threads** come from each thread's parent. A Space is a thread, so threads it starts sit under it. A thread you moved into a Space by hand can be put under it in its pop-up.
-- **Goal** is the first sentence of the thread's first message. When you start new work in a thread ("Now build...", "Next, add..."), the HQ replaces the goal with the new one and keeps the old one in its history.
+- **Goal** is the first sentence of the thread's first message. When you start new work in a thread ("Now build...", "Next, add..."), the HQ replaces the goal with the new one and keeps the old one in its history. A thread that starts sub-threads keeps its goal, because new work there is a sub-goal.
+- **Sub-goals** come from the threads a thread started. Amp's thread list leaves out archived threads, so the HQ reads each parent's history for the threads it created and fetches those directly.
 - **Summary and next actions** come from the thread's last answer: its opening paragraph, any question it ends on, and its suggested replies. This needs no model call, so it costs nothing.
 - **Catching up:** the HQ saves the time of each sync. On start it pages through your threads newest first and stops at the first one older than that time, then checks again every minute.
 

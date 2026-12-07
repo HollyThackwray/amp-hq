@@ -20,6 +20,27 @@ const amp = {
 			messages: [
 				{ messageID: 'm1', role: 'user', content: [{ type: 'text', text: 'Coordinate the product work in this order: 1. checkout 2. billing' }] },
 				{
+					messageID: 'm1a',
+					role: 'assistant',
+					content: [{ type: 'tool_use', id: 'TU-1', name: 'create_thread', input: { title: 'Billing export' } }]
+				},
+				{
+					messageID: 'm1b',
+					role: 'user',
+					content: [
+						{
+							type: 'tool_result',
+							toolUseID: 'TU-1',
+							run: { status: 'done', result: { message: 'Created thread T-00000000-0000-4000-8000-000000000004 without a project.' } }
+						}
+					]
+				},
+				{
+					messageID: 'm1c',
+					role: 'user',
+					content: [{ type: 'text', text: 'Now build the billing export page with a PDF download for every customer invoice.' }]
+				},
+				{
 					messageID: 'm2',
 					role: 'assistant',
 					content: [{ type: 'text', text: 'Started the checkout thread, with two parts:\n\n- layout\n- errors\n\nShall I start billing too?' }]
@@ -54,6 +75,18 @@ const amp = {
 			agentState: { state: 'awaiting_approval' },
 			repositories: [{ url: 'git@github.com:acme/docs.git' }],
 			messages: [{ messageID: 'd1', role: 'user', content: 'Fix the typo for Sam (@user_01ABCDEF) on the pricing page.' }]
+		},
+		'T-00000000-0000-4000-8000-000000000004': {
+			title: 'Billing export',
+			updatedAt: iso(20 * 1440),
+			createdAt: iso(21 * 1440),
+			archived: true,
+			agentState: { state: 'idle' },
+			repositories: [{ url: 'https://github.com/acme/web' }],
+			messages: [
+				{ messageID: 'b1', role: 'user', content: 'Add a CSV export of invoices to the billing page.' },
+				{ messageID: 'b2', role: 'assistant', content: 'The CSV export is live on the billing page.' }
+			]
 		}
 	},
 	calls: [],
@@ -75,6 +108,7 @@ globalThis.fetch = async (input, init = {}) => {
 	}
 	if (path === '/user/threads') {
 		const threads = Object.entries(amp.threads)
+			.filter(([, t]) => !t.archived)
 			.map(([id, t]) => ({ id, ...t, messages: undefined }))
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 		return Response.json({ threads });
@@ -139,6 +173,13 @@ test('first sync builds records with project, parent, goal, summary and next act
 	assert.equal(space.next_actions[0].text, 'Answer: Shall I start billing too?');
 	assert.equal(space.summary, 'Started the checkout thread, with two parts.', 'a summary never ends on a colon');
 	assert.equal(space.goal, 'Coordinate the product work in this order.', 'a numbered list does not end the goal at "1."');
+	assert.deepEqual(space.goal_history, [], 'new work in a thread that runs sub-threads does not replace its goal');
+
+	const exported = await byTitle('Billing export');
+	assert.ok(exported, 'an archived sub-thread the Space started shows up, though the thread list leaves it out');
+	assert.equal(exported.parent, 'T-00000000-0000-4000-8000-000000000001');
+	assert.equal(exported.status, 'done');
+	assert.equal(exported.summary, 'The CSV export is live on the billing page.');
 
 	const docs = await byTitle('Docs typo');
 	assert.equal(docs.project, 'acme/docs', 'SSH remotes map to owner/repo');
@@ -174,6 +215,19 @@ test('the page shows switched-on projects only, and toggles persist', async () =
 	await post('project', { name: 'acme/docs', enabled: '1' });
 	html = await markup();
 	assert.match(html, /Docs typo/);
+});
+
+test('each project gets its own colour, and a colour the user picks sticks', async () => {
+	const colourOf = async (name) =>
+		(await (await request('/')).text()).match(new RegExp(`project-row[^"]*" style="--project: var\\(--project-(\\d)\\)">[\\s\\S]{0,400}?${name}<`))?.[1];
+	const web = await colourOf('acme/web');
+	const docs = await colourOf('acme/docs');
+	assert.ok(web !== undefined && docs !== undefined);
+	assert.notEqual(web, docs, 'two projects start with different colours');
+	assert.equal((await post('projectColor', { name: 'acme/docs', color: '9' })).status, 400, 'only palette colours');
+	await post('projectColor', { name: 'acme/docs', color: '5' });
+	assert.equal(await colourOf('acme/docs'), '5');
+	assert.equal(await colourOf('acme/web'), web, 'another project keeps its colour');
 });
 
 test('the page takes its colour palette from the config, written as Amp names it', async () => {

@@ -9,7 +9,7 @@ import {
 	type AmpMessage,
 	type AmpThread
 } from './amp';
-import { goalFromFirstMessage, messageText, nextActions, summaryFromAnswer } from './digest';
+import { goalFromFirstMessage, messageText, nextActions, startedThreads, summaryFromAnswer } from './digest';
 
 export interface Catchup {
 	since: string;
@@ -118,11 +118,16 @@ export async function refreshThread(listed: AmpThread): Promise<{ before?: strin
 	const archived = Boolean(thread.archived);
 	const unread = Boolean(thread.unread);
 
+	const started = startedThreads(fresh);
+	const runsSubThreads =
+		started.length > 0 || Boolean(db.prepare('SELECT 1 FROM threads WHERE parent_id = ? LIMIT 1').get(thread.id));
+
 	let goal = old?.goal ?? '';
 	let history: { goal: string; replacedAt: string }[] = JSON.parse(old?.goal_history ?? '[]');
 	const fromFirst = goalFromFirstMessage(firstUser, title);
 	if (!goal) goal = fromFirst;
-	else if (lastUser && looksLikeNewDirection(lastUser)) {
+	// A thread that runs sub-threads keeps its goal: new work there is a sub-goal, not a new goal.
+	else if (lastUser && !runsSubThreads && looksLikeNewDirection(lastUser)) {
 		const next = goalFromFirstMessage(lastUser, title);
 		if (next && next !== goal) {
 			history = [{ goal, replacedAt: new Date().toISOString() }, ...history].slice(0, 20);
@@ -165,7 +170,40 @@ export async function refreshThread(listed: AmpThread): Promise<{ before?: strin
 		summaryFromAnswer(lastAssistant) || (state === 'working' ? 'Working on it now.' : ''),
 		JSON.stringify(actions)
 	);
+	await addStartedThreads(thread.id, started);
 	return { before: old?.state, after: state };
+}
+
+/** Reads in the sub-threads a thread started that the HQ hasn't seen, such as archived ones. */
+async function addStartedThreads(parent: string, ids: string[]): Promise<void> {
+	for (const id of ids) {
+		if (row(id)) continue;
+		await refreshThread({ id, parentThreadID: parent }).catch((error) => {
+			if (!(error instanceof AmpError && error.status === 404)) throw error;
+		});
+	}
+}
+
+/**
+ * Once per database: reads the whole history of each recent thread for sub-threads it started,
+ * because threads read before the HQ looked for them only have their new messages read.
+ */
+async function findEarlierSubThreads(): Promise<void> {
+	if (getMeta<boolean>('scanned_started_threads')) return;
+	const since = new Date(Date.now() - config.activeDays * 86_400_000).toISOString();
+	const recent = db.prepare('SELECT id FROM threads WHERE updated_at >= ?').all(since) as { id: string }[];
+	for (const { id } of recent) {
+		const messages: AmpMessage[] = [];
+		let cursor: string | undefined;
+		for (let page = 0; page < 50; page++) {
+			const result = await listMessages(id, cursor);
+			messages.push(...result.messages);
+			if (!result.nextCursor) break;
+			cursor = result.nextCursor;
+		}
+		await addStartedThreads(id, startedThreads(messages));
+	}
+	setMeta('scanned_started_threads', true);
 }
 
 /** A user message that starts new work rather than answering the agent. */
@@ -217,6 +255,9 @@ export async function syncOnce(): Promise<Catchup | null> {
 			cursor = result.nextCursor;
 		}
 		markArchived(seen, cutoff);
+		// A first sync reads every thread from its first message, so it found them all already.
+		if (last) await findEarlierSubThreads();
+		else setMeta('scanned_started_threads', true);
 		setMeta('last_synced_at', startedAt);
 		lastError = null;
 		return counts;

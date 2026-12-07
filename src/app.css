@@ -95,6 +95,18 @@ html[data-theme='lights-out'] {
 	--t-ink-accent: #f5f5f5;
 }
 
+/* Project colours, picked to sit together and apart from the status colours, in light and dark. */
+:root {
+	--project-0: light-dark(#3d7ea6, #7fb6d9);
+	--project-1: light-dark(#8a5fb0, #c3a2e0);
+	--project-2: light-dark(#2f8f7a, #78cdb8);
+	--project-3: light-dark(#b0662f, #e9a774);
+	--project-4: light-dark(#a8487a, #e396bd);
+	--project-5: light-dark(#6b7f2a, #b5c870);
+	--project-6: light-dark(#4b5fb5, #9aa8ec);
+	--project-7: light-dark(#8a6d3b, #d0b58a);
+}
+
 :root {
 	color-scheme: light dark;
 
