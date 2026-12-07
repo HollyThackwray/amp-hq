@@ -106,6 +106,7 @@ globalThis.fetch = async (input, init = {}) => {
 		amp.archived.push(JSON.parse(init.body));
 		return Response.json({ ok: true, result: {} });
 	}
+	if (amp.plainText) return new Response(amp.plainText, { headers: { 'content-type': 'text/plain' } });
 	if (path === '/user/threads') {
 		const threads = Object.entries(amp.threads)
 			.filter(([, t]) => !t.archived)
@@ -269,6 +270,21 @@ test('the Needs you order the user drags sticks, and a thread that newly needs y
 
 	await post('order', { id: reversed.slice(0, -1) });
 	assert.deepEqual(await order(), [reversed.at(-1), ...reversed.slice(0, -1)]);
+});
+
+test('when Amp answers in plain text, the page says what Amp said and HQ changes still save', async () => {
+	amp.plainText = 'Machine access denied';
+	try {
+		const id = 'T-00000000-0000-4000-8000-000000000002';
+		assert.equal((await post('refresh', {})).status, 200);
+		assert.match(await (await request('/')).text(), /The last sync failed: [^<]*Machine access denied/);
+		await post('done', { id, done: '1' });
+		assert.equal((await byTitle('Checkout redesign')).status, 'done');
+		await post('done', { id, done: '0' });
+	} finally {
+		amp.plainText = undefined;
+		await post('refresh', {});
+	}
 });
 
 test('editing a goal keeps the old one in its history', async () => {

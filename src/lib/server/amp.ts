@@ -63,7 +63,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 		const body = await response.text().catch(() => '');
 		throw new AmpError(response.status, `${init.method ?? 'GET'} ${path}: ${response.status} ${body.slice(0, 300)}`);
 	}
-	return (await response.json()) as T;
+	const body = await response.text();
+	try {
+		return JSON.parse(body) as T;
+	} catch {
+		throw new AmpError(response.status, `${init.method ?? 'GET'} ${path}: Amp answered "${body.slice(0, 200)}" instead of data`);
+	}
 }
 
 function query(params: Record<string, string | number | undefined>): string {

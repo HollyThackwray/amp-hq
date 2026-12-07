@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { flip as reflow } from 'svelte/animate';
-	import { enhance } from '$app/forms';
+	import { enhance, expire, session } from '$lib/forms.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -69,7 +69,9 @@
 	function saveNeedsOrder() {
 		const body = new FormData();
 		for (const r of needsYou) body.append('id', r.id);
-		fetch('?/order', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+		fetch('?/order', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } }).then((response) => {
+			if (response.status === 401) expire();
+		});
 	}
 	function grab(e: PointerEvent, id: string) {
 		e.preventDefault();
@@ -308,6 +310,12 @@
 			</div>
 		</header>
 
+		{#if session.expired}
+			<p class="notice" role="alert">
+				Your sign-in to this page ran out, so your last change wasn't saved.
+				<button class="link" onclick={() => location.reload()}>Sign in again</button>, then make the change again.
+			</p>
+		{/if}
 		{#if !data.configured}
 			<p class="notice">No Amp access key yet. Store it as the <code>HQ_AMP_TOKEN</code> secret (see the README), then deploy again.</p>
 		{:else if data.sync.lastError}
