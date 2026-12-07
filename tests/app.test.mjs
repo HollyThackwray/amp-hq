@@ -89,7 +89,7 @@ await server.init({
 		DATABASE_PATH: ':memory:',
 		HQ_AMP_TOKEN: 'test-token',
 		HQ_SYNC: 'off',
-		HQ_CONFIG: JSON.stringify({ app: { timeZone: 'Europe/Berlin', projects: ['acme/web'] } })
+		HQ_CONFIG: JSON.stringify({ app: { timeZone: 'Europe/Berlin', projects: ['acme/web'], theme: 'Reibey Red' } })
 	}
 });
 
@@ -166,6 +166,11 @@ test('the page shows switched-on projects only, and toggles persist', async () =
 	await post('project', { name: 'acme/docs', enabled: '1' });
 	html = await markup();
 	assert.match(html, /Docs typo/);
+});
+
+test('the page takes its colour palette from the config, written as Amp names it', async () => {
+	const html = await (await request('/')).text();
+	assert.match(html, /<html lang="en" data-theme="reibey-red">/);
 });
 
 test('editing a goal keeps the old one in its history', async () => {

@@ -10,6 +10,7 @@
 		"timeZone": "Europe/Berlin",
 		"projects": ["your-org/your-repo"],
 		"activeDays": 14,
-		"pollSeconds": 60
+		"pollSeconds": 60,
+		"theme": "daydream"
 	}
 }

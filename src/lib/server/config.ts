@@ -10,9 +10,32 @@ export interface HQConfig {
 	activeDays: number;
 	/** Seconds between checks for changed threads while the app runs. */
 	pollSeconds: number;
+	/** The Amp colour palette to match, from Settings, Appearance. Amp's API does not expose it. */
+	theme: Theme;
 }
 
-const DEFAULTS: HQConfig = { timeZone: 'UTC', projects: [], activeDays: 14, pollSeconds: 60 };
+export const THEMES = [
+	'daydream',
+	'deadpan',
+	'reibey-red',
+	'remarkable-dusk',
+	'downtown',
+	'glass-steagall-blue',
+	'lights-out'
+] as const;
+export type Theme = (typeof THEMES)[number];
+
+const DEFAULTS: HQConfig = { timeZone: 'UTC', projects: [], activeDays: 14, pollSeconds: 60, theme: 'daydream' };
+
+function theme(value: unknown): Theme {
+	const slug = String(value ?? '')
+		.trim()
+		.toLowerCase()
+		.replace(/[\s_]+/g, '-');
+	if (!slug) return DEFAULTS.theme;
+	if ((THEMES as readonly string[]).includes(slug)) return slug as Theme;
+	throw new Error(`hq.config.json: theme must be one of ${THEMES.join(', ')}; got "${value}".`);
+}
 
 /**
  * On a Box the settings arrive as the HQ_CONFIG environment variable, which `npm run setup` and
@@ -27,7 +50,8 @@ function load(): HQConfig {
 		timeZone: app.timeZone || DEFAULTS.timeZone,
 		projects: Array.isArray(app.projects) ? app.projects : DEFAULTS.projects,
 		activeDays: Number(app.activeDays) || DEFAULTS.activeDays,
-		pollSeconds: Number(app.pollSeconds) || DEFAULTS.pollSeconds
+		pollSeconds: Number(app.pollSeconds) || DEFAULTS.pollSeconds,
+		theme: theme(app.theme)
 	};
 }
 

@@ -19,7 +19,7 @@ Running costs: a `b1.tiny` Box on 12 hours a day is $9 per 30 days at list price
    You should see pnpm finish without errors.
 2. Create an access key: in Amp, open [Settings, Security](https://ampcode.com/settings/security#access-token) and create an access token. Keep the page open; you paste the key in step 3.
    The HQ needs to read your threads. The "Send" buttons also post messages to threads for you, after you confirm each one.
-3. Run `npm run setup` and answer the questions: your Amp username, the Box name, your time zone, the hours the Box runs, its size, and which projects to show (as `owner/repo`).
+3. Run `npm run setup` and answer the questions: your Amp username, the Box name, your time zone, the hours the Box runs, its size, which projects to show (as `owner/repo`), and your Amp colour palette.
    You should see the app build and deploy, then a hidden prompt for the access key, then `Done. Open https://hq--<username>.onamp.dev`.
 4. Open that URL.
    You should see Amp's sign-in, then the HQ. The first sync reads the last 14 days of threads, so it can take a minute to fill in.
@@ -61,7 +61,7 @@ Nothing is ever sent to a thread without you pressing Send in a confirm step.
 - **Summary and next actions** come from the thread's last answer: its opening paragraph, any question it ends on, and its suggested replies. This needs no model call, so it costs nothing.
 - **Catching up:** the HQ saves the time of each sync. On start it pages through your threads newest first and stops at the first one older than that time, then checks again every minute.
 
-Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the first time they appear; empty shows all), `activeDays` (default 14) and `pollSeconds` (default 60).
+Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the first time they appear; empty shows all), `activeDays` (default 14), `pollSeconds` (default 60) and `theme` (default `daydream`).
 
 ## records.json
 
@@ -95,7 +95,9 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 
 ## Design
 
-The look follows the design language of [Foundry](https://github.com/steddle/foundry) (MIT): Spectral for headings and figures, Chivo for text, and its stone and lichen colours, in light and dark. The fonts in `static/fonts` are under the SIL Open Font License; their licence files sit beside them.
+The look follows the design language of [Foundry](https://github.com/steddle/foundry) (MIT): Spectral for headings and figures, Chivo for text.
+
+The colours follow your Amp colour palette, which you pick in [Settings, Appearance](https://ampcode.com/settings/appearance#color-palette). Amp's API doesn't share that choice, so set the same one as `theme` in `hq.config.json`: `daydream`, `deadpan`, `reibey-red`, `remarkable-dusk`, `downtown`, `glass-steagall-blue` or `lights-out`. Light or dark follows your device. The fonts in `static/fonts` are under the SIL Open Font License; their licence files sit beside them.
 
 ## Develop
 

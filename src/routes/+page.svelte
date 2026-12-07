@@ -655,8 +655,8 @@
 		flex-direction: column;
 		gap: 1.25rem;
 		padding: 1rem;
-		background: var(--zinc-900);
-		color: var(--zinc-200);
+		background: var(--rail);
+		color: var(--rail-fg);
 		overflow-y: auto;
 		transform: translateX(-100%);
 		transition: transform 300ms var(--curve-sheet);
@@ -669,7 +669,7 @@
 		inset: 0;
 		z-index: 10;
 		border: 0;
-		background: rgb(6 23 17 / 0.4);
+		background: var(--scrim);
 		animation: fade 200ms ease-out both;
 	}
 	@keyframes fade {
@@ -686,20 +686,20 @@
 		font-family: var(--font-serif);
 		font-weight: 600;
 		font-size: 1.25rem;
-		color: var(--zinc-25);
+		color: var(--rail-fg);
 		letter-spacing: -0.01em;
 	}
 	.rail .btn {
-		background: rgb(241 242 234 / 0.06);
-		border-color: rgb(241 242 234 / 0.13);
-		color: var(--zinc-25);
+		background: var(--rail-wash);
+		border-color: var(--rail-rule);
+		color: var(--rail-fg);
 	}
 	.rail .btn.ghost {
 		background: transparent;
 		border-color: transparent;
 	}
 	.rail .meta {
-		color: var(--zinc-400);
+		color: var(--rail-muted);
 	}
 	.rail-sync {
 		display: flex;
@@ -707,12 +707,12 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding-bottom: 1.25rem;
-		border-bottom: 1px solid rgb(241 242 234 / 0.13);
+		border-bottom: 1px solid var(--rail-rule);
 	}
 	.rail-label {
 		font-size: var(--text-meta);
 		font-weight: 500;
-		color: var(--zinc-400);
+		color: var(--rail-muted);
 		margin-bottom: 0.25rem;
 	}
 	.rail-projects {
@@ -730,13 +730,13 @@
 		border: 0;
 		border-radius: var(--radius);
 		background: transparent;
-		color: var(--zinc-400);
+		color: var(--rail-muted);
 		text-align: left;
 		cursor: pointer;
 		transition: background-color 150ms ease, color 150ms ease;
 	}
 	.project.on {
-		color: var(--zinc-25);
+		color: var(--rail-fg);
 	}
 	.project-name {
 		flex: 1;
@@ -752,7 +752,7 @@
 		width: 1.75rem;
 		height: 1rem;
 		border-radius: 999px;
-		background: rgb(241 242 234 / 0.18);
+		background: var(--rail-rule);
 		transition: background-color 200ms ease;
 	}
 	.switch::after {
@@ -763,15 +763,15 @@
 		width: 12px;
 		height: 12px;
 		border-radius: 50%;
-		background: var(--zinc-25);
+		background: var(--rail-fg);
 		transition: transform 200ms var(--curve-enter);
 	}
 	.project.on .switch {
-		background: var(--lichen-300);
+		background: var(--rail-accent);
 	}
 	.project.on .switch::after {
 		transform: translateX(12px);
-		background: var(--zinc-950);
+		background: var(--rail);
 	}
 	.count {
 		font-size: var(--text-meta);
@@ -779,14 +779,14 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.rail .count {
-		color: var(--zinc-400);
+		color: var(--rail-muted);
 	}
 	.rail-foot {
 		margin-top: auto;
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.project:hover {
-			background: rgb(241 242 234 / 0.06);
+			background: var(--rail-wash);
 		}
 	}
 
@@ -968,7 +968,7 @@
 	}
 	@media (hover: hover) and (pointer: fine) {
 		.goal-title:hover h3 {
-			text-decoration-color: var(--zinc-300);
+			text-decoration-color: var(--muted);
 		}
 	}
 	.goal-summary {
@@ -1197,7 +1197,7 @@
 		animation: sheet-in 350ms var(--curve-sheet) both;
 	}
 	.panel::backdrop {
-		background: rgb(6 23 17 / 0.4);
+		background: var(--scrim);
 		animation: fade 250ms ease-out both;
 	}
 	@keyframes sheet-in {
@@ -1306,7 +1306,7 @@
 		height: 0.6rem;
 		border-radius: 50%;
 		background: var(--card);
-		border: 2px solid var(--zinc-400);
+		border: 2px solid var(--idle);
 	}
 	.story li.current .story-dot {
 		background: var(--fill);
@@ -1363,7 +1363,7 @@
 		animation: pop-in 250ms var(--curve-enter) both;
 	}
 	.modal::backdrop {
-		background: rgb(6 23 17 / 0.4);
+		background: var(--scrim);
 		animation: fade 200ms ease-out both;
 	}
 	@keyframes pop-in {
@@ -1412,7 +1412,7 @@
 		.shell {
 			display: grid;
 			grid-template-columns: 16rem minmax(0, 1fr);
-			background: linear-gradient(to right, var(--zinc-900) 16rem, transparent 16rem);
+			background: linear-gradient(to right, var(--rail) 16rem, transparent 16rem);
 		}
 		.rail {
 			position: sticky;

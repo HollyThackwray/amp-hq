@@ -1,4 +1,5 @@
-/* Design language after Foundry (MIT): Spectral for headings and figures, Chivo for copy, stone and lichen ramps. */
+/* Layout and type after Foundry (MIT): Spectral for headings and figures, Chivo for copy.
+ * Colours follow the owner's Amp colour palette, set as `theme` in hq.config.json. */
 @font-face {
 	font-family: 'Spectral';
 	src: url('/fonts/Spectral-Regular.woff2') format('woff2');
@@ -18,35 +19,84 @@
 	font-display: swap;
 }
 
+/*
+ * Amp's palettes, from the colours ampcode.com uses for each. --t-ink, --t-ink-fg and
+ * --t-ink-accent are the palette's dark ground, text and accent, for the menu in both modes.
+ */
+:root,
+html[data-theme='daydream'] {
+	--t-bg: light-dark(#fafaf8, #0b0d0b);
+	--t-fg: light-dark(#0b0d0b, #f6fff5);
+	--t-muted: light-dark(#595959, #9ca49c);
+	--t-border: #878b8640;
+	--t-accent: light-dark(#4f8457, #97cc9a);
+	--t-ink: #0b0d0b;
+	--t-ink-fg: #f6fff5;
+	--t-ink-accent: #97cc9a;
+}
+html[data-theme='deadpan'] {
+	--t-bg: light-dark(#fafafa, #0c0c0c);
+	--t-fg: light-dark(#0c0c0c, #fafafa);
+	--t-muted: light-dark(#595959, #a3a3a3);
+	--t-border: #89898940;
+	--t-accent: var(--t-fg);
+	--t-ink: #0c0c0c;
+	--t-ink-fg: #fafafa;
+	--t-ink-accent: #fafafa;
+}
+html[data-theme='reibey-red'] {
+	--t-bg: light-dark(snow, #160b0c);
+	--t-fg: light-dark(#241011, #fff6f5);
+	--t-muted: light-dark(#6c4b49, #b9a09f);
+	--t-border: light-dark(#964e4c40, #e1848038);
+	--t-accent: light-dark(#b91510, #ef625d);
+	--t-ink: #160b0c;
+	--t-ink-fg: #fff6f5;
+	--t-ink-accent: #ef625d;
+}
+html[data-theme='remarkable-dusk'] {
+	--t-bg: light-dark(#fbfafe, #0e0c17);
+	--t-fg: light-dark(#171428, #f7f5fd);
+	--t-muted: light-dark(#5a546a, #a9a3b9);
+	--t-border: light-dark(#60518840, #a592e538);
+	--t-accent: light-dark(#462b7e, #a28fe1);
+	--t-ink: #0e0c17;
+	--t-ink-fg: #f7f5fd;
+	--t-ink-accent: #a28fe1;
+}
+html[data-theme='downtown'] {
+	--t-bg: light-dark(#fcfbf6, #090d12);
+	--t-fg: light-dark(#090d12, #f6f7f9);
+	--t-muted: light-dark(#4f5057, #a3a6ad);
+	--t-border: light-dark(#4f505740, #9d9fa638);
+	--t-accent: light-dark(#8a6500, #ffd54a);
+	--t-ink: #090d12;
+	--t-ink-fg: #f6f7f9;
+	--t-ink-accent: #ffd54a;
+}
+html[data-theme='glass-steagall-blue'] {
+	--t-bg: light-dark(#f8fafc, #0b121a);
+	--t-fg: light-dark(#0e1d2c, #f3f6f9);
+	--t-muted: light-dark(#4e5d6c, #a3b0bf);
+	--t-border: light-dark(#39556e40, #8b96a738);
+	--t-accent: light-dark(#446f99, #859bb4);
+	--t-ink: #0b121a;
+	--t-ink-fg: #f3f6f9;
+	--t-ink-accent: #859bb4;
+}
+html[data-theme='lights-out'] {
+	--t-bg: light-dark(#fff, #000);
+	--t-fg: light-dark(#0c0c0c, #f5f5f5);
+	--t-muted: light-dark(#595959, #a3a3a3);
+	--t-border: light-dark(#89898940, #96969648);
+	--t-accent: var(--t-fg);
+	--t-ink: #000;
+	--t-ink-fg: #f5f5f5;
+	--t-ink-accent: #f5f5f5;
+}
+
 :root {
-	--zinc-25: #f7f8f3;
-	--zinc-50: #f1f2ea;
-	--zinc-100: #e6e8de;
-	--zinc-200: #d3d7cc;
-	--zinc-300: #b5bbb0;
-	--zinc-400: #929a91;
-	--zinc-500: #6e7873;
-	--zinc-600: #525d58;
-	--zinc-700: #3a4741;
-	--zinc-800: #21322b;
-	--zinc-900: #0b231c;
-	--zinc-950: #061711;
-	--lichen-50: #fbf8d6;
-	--lichen-300: #f2e96b;
-	--lichen-400: #d9cf4a;
-	--lichen-700: #746b17;
-	--amber-50: #fff1e0;
-	--amber-300: #ffc17a;
-	--amber-500: #d8862a;
-	--amber-700: #944e12;
-	--alarm-50: #f6e7ea;
-	--alarm-300: #f69dae;
-	--alarm-500: #d16377;
-	--alarm-700: #a03348;
-	--verify-50: #e2f0e7;
-	--verify-300: #91cdb0;
-	--verify-500: #649680;
-	--verify-700: #17614a;
+	color-scheme: light dark;
 
 	--font-sans: 'Chivo', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 	--font-serif: 'Spectral', Georgia, 'Times New Roman', serif;
@@ -62,66 +112,47 @@
 
 	--curve-enter: cubic-bezier(0.23, 1, 0.32, 1);
 	--curve-sheet: cubic-bezier(0.32, 0.72, 0, 1);
-
-	--page: var(--zinc-50);
-	--card: #ffffff;
-	--sunken: var(--zinc-100);
-	--rule: var(--zinc-200);
-	--strong: var(--zinc-900);
-	--body: var(--zinc-700);
-	--muted: var(--zinc-500);
-	--shadow: 0 1px 2px rgb(6 23 17 / 0.05);
-	--shadow-lift: 0 18px 36px -24px rgb(6 23 17 / 0.4), 0 0 0 1px rgb(6 23 17 / 0.06);
-	--shadow-paper: 0 24px 48px -28px rgb(6 23 17 / 0.35), 0 0 0 1px rgb(6 23 17 / 0.08);
-
-	/* Status colours: the fill, a wash behind a badge and text on it. */
-	--working: var(--lichen-400);
-	--working-wash: var(--lichen-50);
-	--working-text: var(--lichen-700);
-	--needs_you: var(--amber-500);
-	--needs_you-wash: var(--amber-50);
-	--needs_you-text: var(--amber-700);
-	--error: var(--alarm-500);
-	--error-wash: var(--alarm-50);
-	--error-text: var(--alarm-700);
-	--idle: var(--zinc-400);
-	--idle-wash: var(--zinc-100);
-	--idle-text: var(--zinc-600);
-	--done: var(--verify-500);
-	--done-wash: var(--verify-50);
-	--done-text: var(--verify-700);
-	color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--page: var(--zinc-900);
-		--card: var(--zinc-800);
-		--sunken: var(--zinc-950);
-		--rule: #33443c;
-		--strong: var(--zinc-25);
-		--body: var(--zinc-200);
-		--muted: #a7aea6;
-		--shadow: none;
-		--shadow-lift: 0 18px 36px -24px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(241 242 234 / 0.1);
-		--shadow-paper: 0 24px 48px -28px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(241 242 234 / 0.1);
-		--working: var(--lichen-300);
-		--working-wash: rgb(242 233 107 / 0.12);
-		--working-text: var(--lichen-300);
-		--needs_you: var(--amber-300);
-		--needs_you-wash: rgb(255 193 122 / 0.12);
-		--needs_you-text: var(--amber-300);
-		--error: var(--alarm-300);
-		--error-wash: rgb(246 157 174 / 0.12);
-		--error-text: var(--alarm-300);
-		--idle: var(--zinc-400);
-		--idle-wash: rgb(241 242 234 / 0.12);
-		--idle-text: var(--zinc-100);
-		--done: var(--verify-300);
-		--done-wash: rgb(145 205 176 / 0.12);
-		--done-text: var(--verify-300);
-		color-scheme: dark;
-	}
+:root,
+html[data-theme] {
+	--page: var(--t-bg);
+	--strong: var(--t-fg);
+	--muted: var(--t-muted);
+	--rule: var(--t-border);
+	--body: color-mix(in srgb, var(--t-fg) 85%, var(--t-bg));
+	--card: light-dark(color-mix(in srgb, var(--t-bg) 30%, #fff), color-mix(in srgb, var(--t-fg) 5%, var(--t-bg)));
+	--sunken: color-mix(in srgb, var(--t-fg) 5%, var(--t-bg));
+	--accent: var(--t-accent);
+	--on-accent: var(--t-bg);
+	--scrim: color-mix(in srgb, var(--t-ink) 45%, transparent);
+	--shadow: 0 1px 2px color-mix(in srgb, var(--t-fg) 6%, transparent);
+	--shadow-lift: 0 18px 36px -24px color-mix(in srgb, #000 45%, transparent), 0 0 0 1px var(--rule);
+	--shadow-paper: 0 24px 48px -28px color-mix(in srgb, #000 45%, transparent), 0 0 0 1px var(--rule);
+
+	--rail: light-dark(var(--t-ink), color-mix(in srgb, var(--t-ink-fg) 4%, var(--t-ink)));
+	--rail-fg: var(--t-ink-fg);
+	--rail-muted: color-mix(in srgb, var(--t-ink-fg) 62%, var(--t-ink));
+	--rail-rule: color-mix(in srgb, var(--t-ink-fg) 13%, transparent);
+	--rail-wash: color-mix(in srgb, var(--t-ink-fg) 7%, transparent);
+	--rail-accent: var(--t-ink-accent);
+
+	/* Status colours: the fill, a wash behind a badge and text on it. Working takes the palette's accent. */
+	--working: var(--accent);
+	--working-wash: color-mix(in srgb, var(--accent) 14%, var(--card));
+	--working-text: var(--accent);
+	--needs_you: light-dark(#d8862a, #ffc17a);
+	--needs_you-wash: light-dark(#fff1e0, rgb(255 193 122 / 0.12));
+	--needs_you-text: light-dark(#944e12, #ffc17a);
+	--error: light-dark(#d16377, #f69dae);
+	--error-wash: light-dark(#f6e7ea, rgb(246 157 174 / 0.12));
+	--error-text: light-dark(#a03348, #f69dae);
+	--idle: color-mix(in srgb, var(--t-muted) 75%, var(--t-bg));
+	--idle-wash: color-mix(in srgb, var(--t-fg) 8%, var(--card));
+	--idle-text: var(--body);
+	--done: color-mix(in srgb, var(--t-fg) 70%, var(--t-bg));
+	--done-wash: color-mix(in srgb, var(--t-fg) 8%, var(--card));
+	--done-text: var(--strong);
 }
 
 *,
@@ -178,7 +209,7 @@ button {
 	color: inherit;
 }
 :focus-visible {
-	outline: 2px solid var(--working);
+	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
 
@@ -205,14 +236,6 @@ button {
 .clamp-3 {
 	-webkit-line-clamp: 3;
 	line-clamp: 3;
-}
-.visually-hidden {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
 }
 
 .card {
@@ -247,9 +270,9 @@ button {
 	transform: scale(0.97);
 }
 .btn.primary {
-	background: var(--lichen-300);
-	border-color: var(--lichen-300);
-	color: var(--zinc-950);
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--on-accent);
 }
 .btn.ghost {
 	background: transparent;
@@ -257,12 +280,12 @@ button {
 }
 @media (hover: hover) and (pointer: fine) {
 	.btn:hover {
-		border-color: var(--zinc-300);
+		border-color: var(--muted);
 		background: var(--sunken);
 	}
 	.btn.primary:hover {
-		background: var(--lichen-400);
-		border-color: var(--lichen-400);
+		background: color-mix(in srgb, var(--accent) 85%, var(--strong));
+		border-color: color-mix(in srgb, var(--accent) 85%, var(--strong));
 	}
 }
 @media (min-width: 48rem) {
@@ -343,7 +366,7 @@ textarea {
 input:focus,
 textarea:focus {
 	outline: none;
-	border-color: var(--zinc-500);
+	border-color: var(--muted);
 }
 @media (min-width: 48rem) {
 	input:not([type='hidden']) {

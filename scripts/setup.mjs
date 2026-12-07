@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run setup`: asks five questions, writes hq.config.json, creates the Box, stores the access
+// `npm run setup`: asks six questions, writes hq.config.json, creates the Box, stores the access
 // key and settings on it, deploys privately and sets the schedule. Safe to run again.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { stdin, stdout } from 'node:process';
 
 const CONFIG = 'hq.config.json';
 const SIZES = ['b1.tiny', 'b1.small', 'b1.medium', 'b1.large'];
+const THEMES = ['daydream', 'deadpan', 'reibey-red', 'remarkable-dusk', 'downtown', 'glass-steagall-blue', 'lights-out'];
 
 function fail(message) {
 	console.error(`\n${message}`);
@@ -82,9 +83,15 @@ const timeZone = await ask(rl, '2. Time zone (IANA, such as Europe/Berlin)', sav
 const hours = await ask(rl, '3. Hours the Box runs each day, HH:MM-HH:MM, or "always"', saved.box?.schedule ? `${saved.box.schedule.on}-${saved.box.schedule.off}` : '07:00-19:00');
 const size = await ask(rl, `4. Box size (${SIZES.join(', ')})`, saved.box?.size ?? 'b1.tiny');
 const projects = await ask(rl, '5. Projects to show, as owner/repo separated by commas, or empty for all', (saved.app?.projects ?? []).join(', '));
+const theme = (
+	await ask(rl, `6. Your Amp colour palette, from https://ampcode.com/settings/appearance (${THEMES.join(', ')})`, saved.app?.theme ?? 'daydream')
+)
+	.toLowerCase()
+	.replace(/[\s_]+/g, '-');
 rl.close();
 
 if (!SIZES.includes(size)) fail(`Size must be one of ${SIZES.join(', ')}.`);
+if (!THEMES.includes(theme)) fail(`Palette must be one of ${THEMES.join(', ')}.`);
 let schedule = null;
 if (hours !== 'always') {
 	const match = hours.match(/^(\d\d:\d\d)\s*-\s*(\d\d:\d\d)$/);
@@ -103,7 +110,8 @@ const config = {
 		timeZone,
 		projects: projects.split(',').map((p) => p.trim()).filter(Boolean),
 		activeDays: saved.app?.activeDays ?? 14,
-		pollSeconds: saved.app?.pollSeconds ?? 60
+		pollSeconds: saved.app?.pollSeconds ?? 60,
+		theme
 	}
 };
 writeFileSync(CONFIG, `${JSON.stringify(config, null, '\t')}\n`);
