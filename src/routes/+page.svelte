@@ -29,10 +29,43 @@
 		return map;
 	});
 	let roots = $derived(visible.filter((r) => !r.parent || !visibleIDs.has(r.parent)));
-	let openGoals = $derived(roots.filter((r) => r.status !== 'done'));
+	/** The Space a thread sits in, found through its parents, even in a project that is switched off. */
+	function spaceOf(r: Rec): Rec | null {
+		for (let p = r.parent ? byID.get(r.parent) : undefined, depth = 0; p && depth < 20; depth++) {
+			if (p.space) return p;
+			p = p.parent ? byID.get(p.parent) : undefined;
+		}
+		return null;
+	}
+	// A Space is a group on the board, so the threads directly under it are its goals.
+	let goalRoots = $derived(
+		visible.filter((r) => !r.space && (!r.parent || !visibleIDs.has(r.parent) || byID.get(r.parent)?.space))
+	);
+	let openGoals = $derived(goalRoots.filter((r) => r.status !== 'done'));
 	let starredGoals = $derived(openGoals.filter((r) => r.starred));
 	let otherGoals = $derived(openGoals.filter((r) => !r.starred));
-	let doneGoals = $derived(roots.filter((r) => r.status === 'done'));
+	let doneGoals = $derived(goalRoots.filter((r) => r.status === 'done'));
+	let spaceGroups = $derived.by(() => {
+		const groups = new Map<string, { space: Rec | null; goals: Rec[] }>();
+		for (const s of visible) if (s.space && s.status !== 'done') groups.set(s.id, { space: s, goals: [] });
+		for (const r of otherGoals) {
+			const s = spaceOf(r);
+			const key = s?.id ?? '';
+			if (!groups.has(key)) groups.set(key, { space: s, goals: [] });
+			groups.get(key)!.goals.push(r);
+		}
+		return [...groups.values()].sort(
+			(a, b) => Number(!a.space) - Number(!b.space) || b.goals.length - a.goals.length
+		);
+	});
+
+	const QUIET_DAYS = 3;
+	const quietFor = (r: Rec) => Math.floor((Date.now() - Date.parse(r.updated_at)) / DAY);
+	let quiet = $derived(
+		visible
+			.filter((r) => r.status !== 'done' && r.status !== 'working' && quietFor(r) >= QUIET_DAYS)
+			.sort((a, b) => a.updated_at.localeCompare(b.updated_at))
+	);
 	let localOrder = $state<string[] | null>(null);
 	let needsYou = $derived.by(() => {
 		const rank = new Map((localOrder ?? data.needsOrder).map((id, i) => [id, i]));
@@ -42,6 +75,16 @@
 			.sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
 	});
 	let working = $derived(visible.filter((r) => r.status === 'working'));
+	// The brief covers the time since the last stop (the catch-up at start), and at least 12 hours.
+	let brief = $derived.by(() => {
+		const at = data.catchup ? Date.parse(data.catchup.at) : Date.now();
+		const since = Math.min(data.catchup ? Date.parse(data.catchup.since) : at, at - 12 * 3_600_000);
+		return {
+			since: new Date(since).toISOString(),
+			finished: visible.filter((r) => Date.parse(r.updated_at) >= since && (r.status === 'idle' || r.status === 'done')),
+			wentQuiet: quiet.filter((r) => Date.parse(r.updated_at) >= since - QUIET_DAYS * DAY)
+		};
+	});
 	let suggestions = $derived(data.suggestions.filter((s) => visibleIDs.has(s.a) && visibleIDs.has(s.b)));
 	let colorOf = $derived(new Map(data.projects.map((p) => [p.name, p.color])));
 
@@ -428,6 +471,35 @@
 			</form>
 		{/if}
 
+		<section class="section">
+			{@render head('brief', 'Morning brief')}
+			<div class="fold" class:shut={collapsed.brief} inert={collapsed.brief}>
+				<div class="fold-inner">
+					<div class="card brief" aria-label="Morning brief">
+						<p class="meta">
+							Since {fmt(brief.since)}{#if data.catchup}: {data.catchup.changed} threads changed, {data.catchup.created} new{/if}
+						</p>
+						<div class="brief-cols">
+							<div class="brief-col">
+								<h3>Finished <span class="count">{brief.finished.length}</span></h3>
+								{@render briefList(brief.finished, 'Nothing finished.')}
+							</div>
+							<div class="brief-col">
+								<h3>Needs you <span class="count">{needsYou.length}</span></h3>
+								{@render briefList(needsYou, 'Nothing needs you.')}
+							</div>
+							<div class="brief-col">
+								<h3>Went quiet <span class="count">{brief.wentQuiet.length}</span></h3>
+								{@render briefList(brief.wentQuiet, 'Nothing went quiet.')}
+								{#if quiet.length}<a class="meta" href="#quiet">All {quiet.length} quiet threads</a>{/if}
+							</div>
+						</div>
+						<p class="meta">Schedules aren't shown, because Amp doesn't let an access key list them.</p>
+					</div>
+				</div>
+			</div>
+		</section>
+
 		<section class="stats" aria-label="At a glance">
 			<div class="card stat s-needs_you" class:hot={needsYou.length > 0} style="--i: 0">
 				<span class="figure">{needsYou.length}</span>
@@ -440,21 +512,6 @@
 			<div class="card stat" style="--i: 2">
 				<span class="figure">{openGoals.length}</span>
 				<span class="meta">open goals</span>
-			</div>
-			<div class="card stat since" style="--i: 3">
-				{#if data.catchup}
-					<span class="meta">Since {fmt(data.catchup.since)}</span>
-					<ul class="since-list small">
-						<li><strong>{data.catchup.changed}</strong> changed</li>
-						<li><strong>{data.catchup.created}</strong> new</li>
-						<li><strong>{data.catchup.finished}</strong> finished</li>
-						<li><strong>{data.catchup.waiting}</strong> waiting</li>
-						<li><strong>{data.catchup.errors}</strong> {data.catchup.errors === 1 ? 'error' : 'errors'}</li>
-					</ul>
-				{:else}
-					<span class="meta">Catch-up</span>
-					<p class="small">The summary of what changed while the HQ was off shows after its next start.</p>
-				{/if}
 			</div>
 		</section>
 
@@ -508,13 +565,33 @@
 								{/each}
 							</div>
 						{/if}
-						{#if otherGoals.length}
-							<div class="grid goals">
-								{#each otherGoals as r, i (r.id)}
-									{@render goalCard(r, i)}
-								{/each}
+						{#each spaceGroups as g (g.space?.id ?? '')}
+							<div class="space-group" aria-label={g.space ? `Space: ${g.space.space}` : 'Not in a Space'}>
+								{#if g.space}
+									{@const s = g.space}
+									<div class="space-head" style={tint(s.project)}>
+										<button class="space-name" onclick={() => show(s.id)}><h3>{s.space}</h3></button>
+										<span class="count">{g.goals.length}</span>
+										<span class="badge s-{s.status}"><span class="dot"></span>{STATUS_LABEL[s.status]}</span>
+										<a class="meta" href={s.url} target="_blank" rel="noopener">Open in Amp</a>
+									</div>
+								{:else if spaceGroups.length > 1}
+									<div class="space-head">
+										<h3>Not in a Space</h3>
+										<span class="count">{g.goals.length}</span>
+									</div>
+								{/if}
+								{#if g.goals.length}
+									<div class="grid goals">
+										{#each g.goals as r, i (r.id)}
+											{@render goalCard(r, i)}
+										{/each}
+									</div>
+								{:else}
+									<p class="meta">No open threads in this Space yet.</p>
+								{/if}
 							</div>
-						{/if}
+						{/each}
 					{:else}
 						<p class="card empty">
 							{#if data.records.length}No open goals in the projects you have switched on. Switch on more projects in the menu.{:else}No goals yet, because the first sync hasn't finished. Press Sync now.{/if}
@@ -523,6 +600,39 @@
 				</div>
 			</div>
 		</section>
+
+		{#if quiet.length > 0}
+			<section class="section" id="quiet">
+				{@render head('quiet', `Quiet for ${QUIET_DAYS}+ days`, quiet.length)}
+				<div class="fold" class:shut={collapsed.quiet} inert={collapsed.quiet}>
+					<div class="fold-inner">
+						<p class="meta quiet-intro">Open threads with no activity in {QUIET_DAYS} days or more. Archive or snooze them in Amp, or send the next step.</p>
+						<ul class="card quiet-list" aria-label="Quiet threads">
+							{#each quiet as r (r.id)}
+								<li class="quiet-row" style={tint(r.project)}>
+									<button class="quiet-title" onclick={() => show(r.id)}>
+										<span class="dot s-{r.status}"></span>
+										<span class="quiet-text">
+											<span class="quiet-name">{r.title}</span>
+											<span class="meta"><span class="proj-dot"></span>{r.project} | quiet for {quietFor(r)} days | {STATUS_LABEL[r.status]}</span>
+										</span>
+									</button>
+									<span class="quiet-actions">
+										<a class="btn ghost" href={r.url} target="_blank" rel="noopener" title="Archive or snooze it in Amp">Open in Amp</a>
+										<button
+											class="btn"
+											onclick={() =>
+												askSend({ ids: [r.id], messages: [r.next_actions.find((a) => a.send)?.send ?? ''], label: 'Send the next step' })}
+											>Send next step</button
+										>
+									</span>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				</div>
+			</section>
+		{/if}
 
 		{#if suggestions.length > 0}
 			<section class="section">
@@ -633,6 +743,23 @@
 		<h2>{title}</h2>
 		{#if count !== undefined}<span class="count">{count}</span>{/if}
 	</button>
+{/snippet}
+
+{#snippet briefList(items: Rec[], empty: string)}
+	{#if items.length}
+		<ul class="brief-list">
+			{#each items.slice(0, 5) as r (r.id)}
+				<li>
+					<button class="brief-item" style={tint(r.project)} onclick={() => show(r.id)}>
+						<span class="dot s-{r.status}"></span><span class="brief-name">{r.title}</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+		{#if items.length > 5}<p class="meta">and {items.length - 5} more</p>{/if}
+	{:else}
+		<p class="meta">{empty}</p>
+	{/if}
 {/snippet}
 
 {#snippet goalCard(r: Rec, i: number)}
@@ -1295,20 +1422,108 @@
 	.stat.hot .figure {
 		color: var(--text);
 	}
-	.since {
-		grid-column: 1 / -1;
+	.brief {
+		display: grid;
+		gap: 0.75rem;
+		padding: 1rem 1.25rem;
 	}
-	.since-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.25rem 1rem;
+	.brief-cols {
+		display: grid;
+		gap: 1rem;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.brief-col {
+		display: grid;
+		gap: 0.35rem;
+		align-content: start;
+		min-width: 0;
+	}
+	.brief-col h3 {
+		font-size: var(--text-body);
+	}
+	.brief-list {
+		display: grid;
 		list-style: none;
-		margin: 0.25rem 0 0;
+		margin: 0;
 		padding: 0;
 	}
-	.since-list strong {
+	.brief-item {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		width: 100%;
+		min-height: 2rem;
+		padding: 0.15rem 0.4rem;
+		margin-inline: -0.4rem;
+		border-radius: 6px;
+		text-align: left;
+	}
+	.brief-name,
+	.quiet-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		color: var(--strong);
-		font-weight: 600;
+	}
+	.space-group {
+		display: grid;
+		gap: 0.75rem;
+		margin-top: 1.25rem;
+	}
+	.space-head {
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.5rem 0.75rem;
+		padding-left: 0.6rem;
+		border-left: 3px solid var(--project, var(--rule));
+	}
+	.space-name {
+		text-align: left;
+	}
+	.quiet-intro {
+		margin-bottom: 0.5rem;
+	}
+	.quiet-list {
+		list-style: none;
+		margin: 0;
+		padding: 0.25rem 0;
+	}
+	.quiet-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+		padding: 0.6rem 1rem;
+		border-left: 3px solid var(--project, var(--rule));
+	}
+	.quiet-row + .quiet-row {
+		border-top: 1px solid var(--rule);
+	}
+	.quiet-title {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex: 1 1 18rem;
+		min-width: 0;
+		text-align: left;
+	}
+	.quiet-text {
+		display: grid;
+		min-width: 0;
+	}
+	.quiet-actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.brief-item:hover,
+		.space-name:hover h3 {
+			background: var(--rule);
+		}
+		.quiet-title:hover .quiet-name {
+			text-decoration: underline;
+		}
 	}
 
 	.section {
@@ -2237,11 +2452,8 @@
 	}
 
 	@media (min-width: 40rem) {
-		.stats {
-			grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2fr);
-		}
-		.since {
-			grid-column: auto;
+		.brief-cols {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 		.grid.needs,
 		.grid.goals,

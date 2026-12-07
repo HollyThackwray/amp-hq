@@ -87,6 +87,29 @@ const amp = {
 				{ messageID: 'b1', role: 'user', content: 'Add a CSV export of invoices to the billing page.' },
 				{ messageID: 'b2', role: 'assistant', content: 'The CSV export is live on the billing page.' }
 			]
+		},
+		'T-00000000-0000-4000-8000-000000000005': {
+			title: 'Launch',
+			updatedAt: iso(120),
+			createdAt: iso(6000),
+			agentState: { state: 'idle' },
+			repositories: [{ url: 'https://github.com/acme/web' }],
+			messages: [
+				{ messageID: 's1', role: 'user', content: 'The user just created this Space, named "Launch", for acme/web. This setup message is not shown to them.' },
+				{ messageID: 's2', role: 'assistant', content: 'Welcome to the Launch Space.' }
+			]
+		},
+		'T-00000000-0000-4000-8000-000000000006': {
+			title: 'Pricing page',
+			updatedAt: iso(3.2 * 1440),
+			createdAt: iso(5 * 1440),
+			parentThreadID: 'T-00000000-0000-4000-8000-000000000005',
+			agentState: { state: 'idle' },
+			repositories: [{ url: 'https://github.com/acme/web' }],
+			messages: [
+				{ messageID: 'p1', role: 'user', content: 'Write the new pricing page.' },
+				{ messageID: 'p2', role: 'assistant', content: 'The pricing page draft is ready.' }
+			]
 		}
 	},
 	calls: [],
@@ -285,6 +308,36 @@ test('when Amp answers in plain text, the page says what Amp said and HQ changes
 		amp.plainText = undefined;
 		await post('refresh', {});
 	}
+});
+
+const page = async () => (await (await request('/')).text()).split('<script>')[0];
+const between = (html, start, end) => html.split(start)[1]?.split(end)[0] ?? '';
+
+test('goals group under the Space they belong to, and threads outside a Space get their own group', async () => {
+	const html = await page();
+	const launch = between(html, 'aria-label="Space: Launch"', 'aria-label="Not in a Space"');
+	assert.match(launch, /Pricing page/, 'a thread in a Space shows under it');
+	assert.doesNotMatch(launch, /Coordinate the product work/);
+	const outside = between(html, 'aria-label="Not in a Space"', 'aria-label="Quiet threads"');
+	assert.match(outside, /Coordinate the product work/);
+	assert.doesNotMatch(outside, /Pricing page/);
+});
+
+test('open threads quiet for 3 or more days are listed with a link to Amp and a way to send the next step', async () => {
+	const quiet = between(await page(), 'aria-label="Quiet threads"', '</ul>');
+	assert.match(quiet, /Pricing page/);
+	assert.match(quiet, /href="https:\/\/ampcode\.com\/threads\/T-00000000-0000-4000-8000-000000000006"/);
+	assert.match(quiet, /Send next step/);
+	assert.doesNotMatch(quiet, /Checkout redesign/, 'a thread active today is not quiet');
+	assert.doesNotMatch(quiet, /Billing export/, 'an archived thread is not quiet');
+});
+
+test('the morning brief lists what finished, what needs you and what went quiet, and says schedules are left out', async () => {
+	const brief = between(await page(), 'aria-label="Morning brief"', 'aria-label="At a glance"');
+	assert.match(between(brief, 'Finished', 'Needs you'), /Checkout redesign/);
+	assert.match(between(brief, 'Needs you', 'Went quiet'), /Space: product work/);
+	assert.match(between(brief, 'Went quiet', 'Schedules'), /Pricing page/);
+	assert.match(brief, /Schedules/);
 });
 
 test('editing a goal keeps the old one in its history', async () => {

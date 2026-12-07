@@ -28,6 +28,8 @@ export interface HQRecord {
 	unread: boolean;
 	archived: boolean;
 	starred: boolean;
+	/** The Space's name when this thread is an Amp Space, otherwise null. */
+	space: string | null;
 }
 
 export interface Suggestion {
@@ -54,6 +56,15 @@ interface ThreadRow {
 	next_actions: string;
 	done: number;
 	starred: number;
+	first_user_text: string;
+}
+
+/**
+ * Amp's API has no Space flag, so a Space is recognised by the setup message Amp sends as its
+ * first message. If Amp rewords that message, Spaces show as ordinary threads.
+ */
+function spaceName(firstUserText: string): string | null {
+	return firstUserText.match(/^The user just created this Space, named "([^"]+)"/)?.[1] ?? null;
 }
 
 function status(row: ThreadRow, actions: NextAction[]): Status {
@@ -141,7 +152,8 @@ export function listRecords(): HQRecord[] {
 					.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) })),
 				unread: Boolean(r.unread),
 				archived: Boolean(r.archived),
-				starred: Boolean(r.starred)
+				starred: Boolean(r.starred),
+				space: spaceName(r.first_user_text)
 			};
 		})
 		.sort((x, y) => y.updated_at.localeCompare(x.updated_at));
