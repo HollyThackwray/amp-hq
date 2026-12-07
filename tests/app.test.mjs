@@ -260,6 +260,17 @@ test('a starred goal moves to the full-width list at the top of Goals, and a syn
 	assert.equal(await starredSection(), '');
 });
 
+test('the Needs you order the user drags sticks, and a thread that newly needs you goes first', async () => {
+	const order = async () => [...(await (await request('/')).text()).matchAll(/data-need="([^"]+)"/g)].map((m) => m[1]);
+	const reversed = (await order()).reverse();
+	assert.ok(reversed.length >= 2, 'at least two threads need you');
+	await post('order', { id: reversed });
+	assert.deepEqual(await order(), reversed);
+
+	await post('order', { id: reversed.slice(0, -1) });
+	assert.deepEqual(await order(), [reversed.at(-1), ...reversed.slice(0, -1)]);
+});
+
 test('editing a goal keeps the old one in its history', async () => {
 	const id = 'T-00000000-0000-4000-8000-000000000002';
 	await post('goal', { id, goal: 'Ship the new checkout' });

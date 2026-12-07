@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { flip as reflow } from 'svelte/animate';
 	import { enhance } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -32,7 +33,14 @@
 	let starredGoals = $derived(openGoals.filter((r) => r.starred));
 	let otherGoals = $derived(openGoals.filter((r) => !r.starred));
 	let doneGoals = $derived(roots.filter((r) => r.status === 'done'));
-	let needsYou = $derived(visible.filter((r) => r.status === 'needs_you' || r.status === 'error'));
+	let localOrder = $state<string[] | null>(null);
+	let needsYou = $derived.by(() => {
+		const rank = new Map((localOrder ?? data.needsOrder).map((id, i) => [id, i]));
+		// Threads that newly need you have no saved place yet, so they come first.
+		return visible
+			.filter((r) => r.status === 'needs_you' || r.status === 'error')
+			.sort((a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1));
+	});
 	let working = $derived(visible.filter((r) => r.status === 'working'));
 	let suggestions = $derived(data.suggestions.filter((s) => visibleIDs.has(s.a) && visibleIDs.has(s.b)));
 	let colorOf = $derived(new Map(data.projects.map((p) => [p.name, p.color])));
@@ -45,6 +53,45 @@
 	function openCard(e: MouseEvent, id: string) {
 		if ((e.target as Element).closest('button, a, form, input, textarea, summary')) return;
 		show(id);
+	}
+
+	let dragging = $state<string | null>(null);
+	let reduceMotion = $state(false);
+	onMount(() => {
+		reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+	});
+
+	function moveNeed(id: string, to: number) {
+		const ids = needsYou.map((r) => r.id).filter((x) => x !== id);
+		ids.splice(Math.max(0, Math.min(to, ids.length)), 0, id);
+		localOrder = ids;
+	}
+	function saveNeedsOrder() {
+		const body = new FormData();
+		for (const r of needsYou) body.append('id', r.id);
+		fetch('?/order', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+	}
+	function grab(e: PointerEvent, id: string) {
+		e.preventDefault();
+		dragging = id;
+		(e.currentTarget as Element).setPointerCapture(e.pointerId);
+	}
+	function drag(e: PointerEvent) {
+		if (!dragging) return;
+		const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-need]')?.dataset.need;
+		if (over && over !== dragging) moveNeed(dragging, needsYou.findIndex((r) => r.id === over));
+	}
+	function drop() {
+		if (!dragging) return;
+		dragging = null;
+		saveNeedsOrder();
+	}
+	function nudge(e: KeyboardEvent, id: string) {
+		const step = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key];
+		if (!step) return;
+		e.preventDefault();
+		moveNeed(id, needsYou.findIndex((r) => r.id === id) + step);
+		saveNeedsOrder();
 	}
 
 	function family(r: Rec, depth = 0): { thread: Rec; depth: number }[] {
@@ -322,12 +369,36 @@
 					<div class="fold-inner">
 						<div class="grid needs">
 							{#each needsYou as r, i (r.id)}
-								<button class="card tile s-{r.status}" style="--i: {Math.min(i, 8)}; {tint(r.project)}" onclick={() => show(r.id)}>
-									<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
-									<span class="tile-title clamp-2">{r.title}</span>
+								<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+								<div
+									class="card tile s-{r.status}"
+									class:dragging={dragging === r.id}
+									data-need={r.id}
+									style="--i: {Math.min(i, 8)}; {tint(r.project)}"
+									onclick={(e) => openCard(e, r.id)}
+									animate:reflow={{ duration: reduceMotion ? 0 : 200 }}
+								>
+									<span class="tile-top">
+										<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
+										<button
+											class="grip"
+											aria-label="Move {r.title}. Drag it, or use the arrow keys."
+											title="Drag to reorder"
+											onpointerdown={(e) => grab(e, r.id)}
+											onpointermove={drag}
+											onpointerup={drop}
+											onpointercancel={drop}
+											onkeydown={(e) => nudge(e, r.id)}
+										>
+											<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"
+												>{#each [3, 8, 13] as y (y)}<circle cx="2.5" cy={y} r="1.5" /><circle cx="7.5" cy={y} r="1.5" />{/each}</svg
+											>
+										</button>
+									</span>
+									<button class="tile-title clamp-2" onclick={() => show(r.id)}>{r.title}</button>
 									<span class="tile-ask small clamp-3">{r.next_actions[0]?.text ?? 'Open the thread to see what it needs.'}</span>
 									<span class="meta"><span class="proj-dot"></span>{r.project} | {ago(r.updated_at)}</span>
-								</button>
+								</div>
 							{/each}
 						</div>
 					</div>
@@ -729,7 +800,7 @@
 						{/if}
 					</section>
 
-					<section class="block grow">
+					<section class="block">
 						<h3>Goal timeline</h3>
 						{@render timeline(open, Infinity)}
 					</section>
@@ -1217,7 +1288,39 @@
 		border-top: 3px solid var(--fill);
 		transition: transform 200ms var(--curve-enter), box-shadow 200ms ease;
 	}
+	.tile-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		align-self: stretch;
+	}
+	.grip {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		margin: -0.5rem -0.5rem -0.5rem 0;
+		border-radius: 6px;
+		color: var(--muted);
+		fill: currentColor;
+		cursor: grab;
+		touch-action: none;
+	}
+	.grip:hover,
+	.grip:focus-visible {
+		color: var(--strong);
+		background: var(--rule);
+	}
+	.tile.dragging {
+		z-index: 1;
+		box-shadow: var(--shadow-lift);
+		opacity: 0.9;
+	}
+	.tile.dragging .grip {
+		cursor: grabbing;
+	}
 	.tile-title {
+		text-align: left;
 		font-family: var(--font-serif);
 		font-weight: 600;
 		font-size: var(--text-h3);

@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
+import { db, getMeta, setMeta } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { hasToken, postMessage, setArchived, threadURL } from '$lib/server/amp';
 import { PROJECT_COLORS, lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
@@ -17,7 +17,8 @@ export const load: PageServerLoad = () => {
 		sync: syncStatus(),
 		configured: hasToken(),
 		timeZone: config.timeZone,
-		activeDays: config.activeDays
+		activeDays: config.activeDays,
+		needsOrder: getMeta<string[]>('needs_order') ?? []
 	};
 };
 
@@ -46,6 +47,12 @@ export const actions: Actions = {
 		const color = Number(data.get('color'));
 		if (!Number.isInteger(color) || color < 0 || color >= PROJECT_COLORS) return fail(400, { error: 'Pick a colour from the list.' });
 		db.prepare('UPDATE projects SET color = ? WHERE name = ?').run(color, field(data, 'name', 300));
+	},
+
+	order: async ({ request }) => {
+		const data = await request.formData();
+		const ids = data.getAll('id').map(String).filter(threadExists).slice(0, 500);
+		setMeta('needs_order', ids);
 	},
 
 	goal: async ({ request }) => {
