@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+	local name=$1 start=$SECONDS
+	shift
+	echo "==> $name"
+	"$@"
+	echo "    $name took $((SECONDS - start))s"
+}
+
+# node:sqlite, which the app's database uses, needs Node 22.5 or newer.
+node -e 'const [a, b] = process.versions.node.split(".").map(Number); if (a < 22 || (a === 22 && b < 5)) { console.error(`Node ${process.version} is too old; AMP HQ needs 22.5 or newer.`); process.exit(1); }'
+command -v pnpm >/dev/null || step "Enable pnpm" corepack enable pnpm
+
+step "Install dependencies" pnpm install --frozen-lockfile --prefer-offline
