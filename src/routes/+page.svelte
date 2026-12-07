@@ -484,7 +484,7 @@
 
 					<section class="block">
 						<h3>What happened</h3>
-						<p>{open.summary || 'Nothing to summarise yet: the thread has no answer to read. Open it in Amp to see where it stands.'}</p>
+						<p>{open.summary || 'Nothing to summarise yet, because the thread has no answer. Open it in Amp to see its state.'}</p>
 					</section>
 
 					<section class="block">
