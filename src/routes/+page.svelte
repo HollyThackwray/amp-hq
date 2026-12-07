@@ -703,7 +703,21 @@
 						{#if open.answer.length}
 							{@const long = open.answer.join(' ').length > 900}
 							<div class="answer" class:folded={long && !answerOpen}>
-								{#each open.answer as para, k (k)}<p>{para}</p>{/each}
+								{#each open.answer as para, k (k)}
+									{@const rows = para.split('\n')}
+									{#if rows.length > 1 && rows.every((row) => row.includes(' | '))}
+										<table class="small">
+											<thead><tr>{#each rows[0].split(' | ') as cell, c (c)}<th>{cell}</th>{/each}</tr></thead>
+											<tbody>
+												{#each rows.slice(1) as row, n (n)}
+													<tr>{#each row.split(' | ') as cell, c (c)}<td>{cell}</td>{/each}</tr>
+												{/each}
+											</tbody>
+										</table>
+									{:else}
+										<p>{para}</p>
+									{/if}
+								{/each}
 							</div>
 							{#if long}
 								<button class="btn ghost more" aria-expanded={answerOpen} onclick={() => (answerOpen = !answerOpen)}
@@ -1763,6 +1777,21 @@
 		display: grid;
 		gap: 0.6rem;
 		white-space: pre-line;
+	}
+	.answer table {
+		border-collapse: collapse;
+		white-space: normal;
+	}
+	.answer th,
+	.answer td {
+		padding: 0.3rem 0.75rem 0.3rem 0;
+		border-bottom: 1px solid var(--rule);
+		text-align: left;
+		vertical-align: top;
+	}
+	.answer th {
+		color: var(--muted);
+		font-weight: 500;
 	}
 	.answer.folded {
 		max-height: 14rem;
