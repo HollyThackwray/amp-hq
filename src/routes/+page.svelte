@@ -118,6 +118,18 @@
 	let ticks = $derived(Array.from({ length: 5 }, (_, i) => start + (i * (now - start)) / 4));
 	let rows = $derived(roots.flatMap((r) => family(r)));
 
+	/** A goal's own time scale: from its first thread starting to now, at least an hour wide. */
+	function span(fam: { thread: Rec }[]) {
+		const from = Math.min(...fam.map((f) => Date.parse(f.thread.created_at)));
+		const width = Math.max(now - from, 3_600_000);
+		const at = (iso: string) => Math.max(0, Math.min(100, ((Date.parse(iso) - (now - width)) / width) * 100));
+		const label =
+			now - from < DAY
+				? new Intl.DateTimeFormat('en-GB', { timeZone: data.timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(now - width))
+				: day(now - width);
+		return { at, label };
+	}
+
 	/** A goal's story, oldest first: when it started, each change of goal, and now. */
 	function story(r: Rec) {
 		const history = [...r.goal_history].reverse();
@@ -372,6 +384,7 @@
 {#snippet goalCard(r: Rec, i: number)}
 	{@const fam = family(r)}
 	{@const kids = fam.slice(1)}
+	{@const scale = span(fam)}
 	<article class="card goal s-{r.status}" style="--i: {Math.min(i, 8)}">
 		<div class="goal-top">
 			<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
@@ -389,15 +402,15 @@
 					<span
 						class="mini-bar s-{t.status}"
 						class:sub={depth > 0}
-						style="left: {x(t.created_at)}%; width: max(4px, {x(t.updated_at) - x(t.created_at)}%)"
+						style="left: {scale.at(t.created_at)}%; width: max(4px, {scale.at(t.updated_at) - scale.at(t.created_at)}%)"
 						title="{t.title}: {STATUS_LABEL[t.status]}"
 					></span>
 				{/each}
 				{#each r.goal_history as h (h.replacedAt)}
-					<span class="mini-mark" style="left: {x(h.replacedAt)}%" title="Goal changed {fmt(h.replacedAt)}"></span>
+					<span class="mini-mark" style="left: {scale.at(h.replacedAt)}%" title="Goal changed {fmt(h.replacedAt)}"></span>
 				{/each}
 			</div>
-			<div class="mini-axis meta"><span>{day(start)}</span><span>Now</span></div>
+			<div class="mini-axis meta"><span>{scale.label}</span><span>Now</span></div>
 		</div>
 
 		{#if r.next_actions[0]}
@@ -704,6 +717,7 @@
 	}
 	.rail-projects {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.125rem;
 	}
 	.project {
