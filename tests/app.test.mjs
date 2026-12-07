@@ -19,7 +19,11 @@ const amp = {
 			repositories: [{ url: 'https://github.com/acme/web' }],
 			messages: [
 				{ messageID: 'm1', role: 'user', content: [{ type: 'text', text: 'Coordinate the product work. Keep it short.' }] },
-				{ messageID: 'm2', role: 'assistant', content: [{ type: 'text', text: 'Started the checkout thread.\n\nShall I start billing too?' }] }
+				{
+					messageID: 'm2',
+					role: 'assistant',
+					content: [{ type: 'text', text: 'Started the checkout thread, with two parts:\n\n- layout\n- errors\n\nShall I start billing too?' }]
+				}
 			]
 		},
 		'T-00000000-0000-4000-8000-000000000002': {
@@ -49,7 +53,7 @@ const amp = {
 			createdAt: iso(60),
 			agentState: { state: 'awaiting_approval' },
 			repositories: [{ url: 'git@github.com:acme/docs.git' }],
-			messages: [{ messageID: 'd1', role: 'user', content: 'Fix the typo on the pricing page.' }]
+			messages: [{ messageID: 'd1', role: 'user', content: 'Fix the typo for Sam (@user_01ABCDEF) on the pricing page.' }]
 		}
 	},
 	calls: [],
@@ -125,10 +129,12 @@ test('first sync builds records with project, parent, goal, summary and next act
 	const space = await byTitle('Space: product work');
 	assert.equal(space.status, 'needs_you', 'an open question in the last answer needs the user');
 	assert.equal(space.next_actions[0].text, 'Answer: Shall I start billing too?');
+	assert.equal(space.summary, 'Started the checkout thread, with two parts.', 'a summary never ends on a colon');
 
 	const docs = await byTitle('Docs typo');
 	assert.equal(docs.project, 'acme/docs', 'SSH remotes map to owner/repo');
 	assert.equal(docs.status, 'needs_you');
+	assert.equal(docs.goal, 'Fix the typo for Sam on the pricing page.', 'mentions leave no empty brackets');
 });
 
 test('a second sync reads only threads changed since the last one, and only new messages', async () => {

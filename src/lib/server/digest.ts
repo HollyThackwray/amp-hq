@@ -37,7 +37,7 @@ export function plain(text: string): string {
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
 		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
 		.replace(/@\[([^\]]+)\]\([^)]*\)/g, '$1')
-		.replace(/@user_\w+/g, '')
+		.replace(/\s*\(?@user_\w+\)?/g, '')
 		.replace(/https?:\/\/\S+/g, (url) => url.replace(/^https?:\/\/(www\.)?/, '').split(/[?#]/)[0])
 		.replace(/^#{1,6}\s+/gm, '')
 		.replace(/[*_`]+/g, '')
@@ -69,7 +69,7 @@ export function goalFromFirstMessage(firstUserText: string, title: string): stri
 /** The opening of the last answer, which Amp agents write as the result in one or two sentences. */
 export function summaryFromAnswer(lastAssistantText: string): string {
 	const first = paragraphs(lastAssistantText).find((p) => !/^[-|>]/.test(p)) ?? '';
-	return clip(first, 320);
+	return clip(first.replace(/:$/, '.'), 320);
 }
 
 function openQuestion(lastAssistantText: string): string | null {
