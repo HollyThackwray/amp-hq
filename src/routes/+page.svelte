@@ -29,6 +29,8 @@
 	});
 	let roots = $derived(visible.filter((r) => !r.parent || !visibleIDs.has(r.parent)));
 	let openGoals = $derived(roots.filter((r) => r.status !== 'done'));
+	let starredGoals = $derived(openGoals.filter((r) => r.starred));
+	let otherGoals = $derived(openGoals.filter((r) => !r.starred));
 	let doneGoals = $derived(roots.filter((r) => r.status === 'done'));
 	let needsYou = $derived(visible.filter((r) => r.status === 'needs_you' || r.status === 'error'));
 	let working = $derived(visible.filter((r) => r.status === 'working'));
@@ -130,11 +132,36 @@
 		const from = Math.min(...fam.map((f) => Date.parse(f.thread.created_at)));
 		const width = Math.max(now - from, 3_600_000);
 		const at = (iso: string) => Math.max(0, Math.min(100, ((Date.parse(iso) - (now - width)) / width) * 100));
-		const label =
+		const tick = (ms: number) =>
 			now - from < DAY
-				? new Intl.DateTimeFormat('en-GB', { timeZone: data.timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(now - width))
-				: day(now - width);
-		return { at, label };
+				? new Intl.DateTimeFormat('en-GB', { timeZone: data.timeZone, hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
+				: day(ms);
+		const ticks = [0, 1, 2].map((i) => tick(now - width + (i * width) / 3));
+		return { at, label: ticks[0], ticks };
+	}
+
+	/**
+	 * A starred goal's key events, oldest first: its story plus each sub-thread starting and finishing.
+	 * `level` lifts a mark that would sit on top of the one before it.
+	 */
+	function events(r: Rec, fam: { thread: Rec }[], at: (iso: string) => number) {
+		const list = story(r).map((s) => ({
+			at: s.at,
+			label: s.current ? `${STATUS_LABEL[r.status]}, last update` : s.label,
+			detail: s.current ? r.summary : s.goal
+		}));
+		for (const { thread: t } of fam.slice(1)) {
+			list.push({ at: t.created_at, label: 'Sub-thread started', detail: t.title });
+			if (t.status === 'done') list.push({ at: t.updated_at, label: 'Sub-thread done', detail: t.title });
+		}
+		list.sort((a, b) => a.at.localeCompare(b.at));
+		const lastAt = [-100, -100];
+		return list.map((e) => {
+			const x = at(e.at);
+			const level = Math.max(0, lastAt.findIndex((prev) => x - prev >= 4));
+			lastAt[level] = x;
+			return { ...e, x, level };
+		});
 	}
 
 	/** A goal's story, oldest first: when it started, each change of goal, and now. */
@@ -272,11 +299,20 @@
 			<div class="fold" class:shut={collapsed.goals} inert={collapsed.goals}>
 				<div class="fold-inner">
 					{#if openGoals.length}
-						<div class="grid goals">
-							{#each openGoals as r, i (r.id)}
-								{@render goalCard(r, i)}
-							{/each}
-						</div>
+						{#if starredGoals.length}
+							<div class="starred-list" aria-label="Starred goals">
+								{#each starredGoals as r, i (r.id)}
+									{@render starredCard(r, i)}
+								{/each}
+							</div>
+						{/if}
+						{#if otherGoals.length}
+							<div class="grid goals">
+								{#each otherGoals as r, i (r.id)}
+									{@render goalCard(r, i)}
+								{/each}
+							</div>
+						{/if}
 					{:else}
 						<p class="card empty">
 							{#if data.records.length}No open goals in the projects you have switched on. Switch on more projects in the menu.{:else}No goals yet, because the first sync hasn't finished. Press Sync now.{/if}
@@ -404,7 +440,10 @@
 	<article class="card goal s-{r.status}" style="--i: {Math.min(i, 8)}">
 		<div class="goal-top">
 			<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
-			<span class="meta">{ago(r.updated_at)}</span>
+			<span class="goal-top-end">
+				<span class="meta">{ago(r.updated_at)}</span>
+				{#if r.status !== 'done'}{@render star(r)}{/if}
+			</span>
 		</div>
 		<button class="goal-title" onclick={() => show(r.id)}>
 			<h3 class="clamp-2">{r.goal || r.title}</h3>
@@ -455,6 +494,117 @@
 					>Send next step</button
 				>
 			{/if}
+		</div>
+	</article>
+{/snippet}
+
+{#snippet star(r: Rec)}
+	<form method="POST" action="?/star" use:enhance>
+		<input type="hidden" name="id" value={r.id} />
+		<input type="hidden" name="starred" value={r.starred ? '0' : '1'} />
+		<button
+			class="star"
+			class:on={r.starred}
+			aria-pressed={r.starred}
+			aria-label={r.starred ? 'Unstar this goal' : 'Star as a main goal'}
+			title={r.starred ? 'Unstar this goal' : 'Star as a main goal'}
+		>
+			<svg viewBox="0 0 20 20" aria-hidden="true">
+				<path d="M10 2.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z" />
+			</svg>
+		</button>
+	</form>
+{/snippet}
+
+{#snippet starredCard(r: Rec, i: number)}
+	{@const fam = family(r)}
+	{@const lanes = fam.slice(0, 6)}
+	{@const scale = span(fam)}
+	{@const ev = events(r, fam, scale.at)}
+	{@const subDone = r.subgoals.filter((s) => s.done).length}
+	<article class="card goal wide s-{r.status}" style="--i: {Math.min(i, 8)}">
+		<div class="wide-info">
+			<div class="goal-top">
+				<span class="badge"><span class="dot"></span>{STATUS_LABEL[r.status]}</span>
+				<span class="goal-top-end">
+					<span class="meta">{ago(r.updated_at)}</span>
+					{@render star(r)}
+				</span>
+			</div>
+			<button class="goal-title" onclick={() => show(r.id)}>
+				<h3>{r.goal || r.title}</h3>
+			</button>
+			<p class="meta">{r.title} | {r.project} | started {fmt(r.created_at)}</p>
+			{#if r.summary}<p class="small goal-summary">{r.summary}</p>{/if}
+
+			{#if r.next_actions.length}
+				<ul class="wide-next">
+					{#each r.next_actions.slice(0, 3) as a, j (j)}
+						<li class="next small">
+							<span><span class="next-label">Next</span> {a.text}</span>
+							{#if a.send}
+								<button class="btn" onclick={() => askSend({ ids: [r.id], messages: [a.send!], label: 'Send this to the thread' })}
+									>Send</button
+								>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+
+			{#if r.subgoals.length}
+				<div class="wide-subgoals">
+					<p class="meta">Sub-goals, {subDone} of {r.subgoals.length} done</p>
+					<ul>
+						{#each r.subgoals as s (s.id)}
+							<li class="small" class:struck={s.done}>{s.text}</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+
+			<div class="goal-foot">
+				<button class="btn" onclick={() => show(r.id)}>Details</button>
+				<a class="btn ghost" href={r.url} target="_blank" rel="noopener">Open in Amp</a>
+			</div>
+		</div>
+
+		<div class="big" aria-label="Timeline of this goal">
+			<div class="big-plot" style="--rows: {lanes.length}">
+				<div class="big-guides" aria-hidden="true">
+					{#each ev as e, n (n)}
+						<span class="big-guide" style="left: {e.x}%"></span>
+						<span class="big-mark" style="left: {e.x}%; --level: {e.level}">{n + 1}</span>
+					{/each}
+				</div>
+				{#each lanes as { thread: t, depth } (t.id)}
+					<button class="big-label meta" class:sub={depth > 0} onclick={() => show(t.id)}>{t.title}</button>
+					<div class="big-lane">
+						<span
+							class="mini-bar s-{t.status}"
+							class:sub={depth > 0}
+							style="margin-left: {scale.at(t.created_at)}%; width: max(4px, {scale.at(t.updated_at) - scale.at(t.created_at)}%)"
+							title="{t.title}: {STATUS_LABEL[t.status]}"
+						></span>
+					</div>
+				{/each}
+				<div class="big-axis meta">
+					{#each scale.ticks as tick, n (n)}<span>{tick}</span>{/each}<span>Now</span>
+				</div>
+			</div>
+			{#if fam.length > lanes.length}<p class="meta">and {fam.length - lanes.length} more sub-threads</p>{/if}
+
+			<ol class="events">
+				{#each ev as e, n (n)}
+					<li>
+						<span class="ev-n">{n + 1}</span>
+						<span class="ev-text">
+							<span class="meta">{e.label} | {fmt(e.at)}</span>
+							{#if e.detail}<span class="small clamp-2">{e.detail}</span>{/if}
+						</span>
+					</li>
+				{/each}
+			</ol>
 		</div>
 	</article>
 {/snippet}
@@ -1089,6 +1239,211 @@
 
 	.next {
 		color: var(--strong);
+	}
+
+	.goal-top-end {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.star {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin: -0.5rem -0.5rem -0.5rem 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+		transition:
+			color 150ms ease,
+			transform 150ms ease-out;
+	}
+	.star:active {
+		transform: scale(0.9);
+	}
+	.star svg {
+		width: 1.125rem;
+		height: 1.125rem;
+		fill: transparent;
+		stroke: currentColor;
+		stroke-width: 1.5;
+		stroke-linejoin: round;
+		transition: fill 150ms ease;
+	}
+	.star.on {
+		color: var(--accent);
+	}
+	.star.on svg {
+		fill: currentColor;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.star:hover {
+			color: var(--strong);
+		}
+		.star.on:hover {
+			color: var(--accent);
+		}
+		.goal.wide:hover {
+			transform: none;
+			box-shadow: var(--shadow);
+		}
+	}
+
+	.starred-list {
+		display: grid;
+		gap: 1rem;
+		margin-bottom: 1rem;
+	}
+	.goal.wide {
+		display: grid;
+		gap: 1.25rem;
+		padding: 1.25rem;
+	}
+	.wide-info {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		min-width: 0;
+	}
+	.wide-next {
+		display: grid;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.wide-next li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.wide-subgoals ul {
+		margin: 0.25rem 0 0;
+		padding-left: 1.1rem;
+	}
+
+	.big {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+		padding: 1rem 1rem 0.75rem;
+		border-radius: var(--radius);
+		background: var(--sunken);
+	}
+	.big-plot {
+		--label: 6.5rem;
+		position: relative;
+		display: grid;
+		grid-template-columns: var(--label) minmax(0, 1fr);
+		column-gap: 0.75rem;
+		row-gap: 0.5rem;
+		align-items: center;
+		padding-top: 2.75rem;
+	}
+	.big-guides {
+		position: absolute;
+		inset: 0 0 1.5rem calc(var(--label) + 0.75rem);
+		pointer-events: none;
+	}
+	.big-guide {
+		position: absolute;
+		top: 0.5rem;
+		bottom: 0;
+		width: 1px;
+		background: var(--rule);
+	}
+	.big-mark,
+	.ev-n {
+		min-width: 1.125rem;
+		height: 1.125rem;
+		padding: 0 0.25rem;
+		border-radius: 999px;
+		background: var(--strong);
+		color: var(--page);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		line-height: 1.125rem;
+		text-align: center;
+	}
+	.big-mark {
+		position: absolute;
+		top: calc(var(--level) * 1.25rem);
+		transform: translateX(-50%);
+	}
+	.big-label {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--body);
+		text-align: left;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.big-label.sub {
+		padding-left: 0.75rem;
+		color: var(--muted);
+	}
+	.big-lane {
+		position: relative;
+		display: flex;
+	}
+	.big .mini-bar {
+		height: 8px;
+		border-radius: 4px;
+	}
+	.big .mini-bar.sub {
+		height: 6px;
+	}
+	.big-axis {
+		grid-column: 2;
+		display: flex;
+		justify-content: space-between;
+		font-size: 0.75rem;
+	}
+	.events {
+		display: grid;
+		gap: 0.5rem 1rem;
+		margin: 0;
+		padding: 0.75rem 0 0;
+		border-top: 1px solid var(--rule);
+		list-style: none;
+	}
+	.events li {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.5rem;
+	}
+	.ev-n {
+		flex: none;
+		margin-top: 0.1rem;
+	}
+	.ev-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	@media (min-width: 40rem) {
+		.big-plot {
+			--label: 10rem;
+		}
+		.events {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (min-width: 64rem) {
+		.goal.wide {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+			gap: 2rem;
+			padding: 1.5rem;
+		}
 	}
 	.next-label {
 		display: inline-block;

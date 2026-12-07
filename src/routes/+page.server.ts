@@ -84,6 +84,11 @@ export const actions: Actions = {
 		db.prepare('UPDATE threads SET done = ? WHERE id = ?').run(data.get('done') === '1' ? 1 : 0, field(data, 'id', 100));
 	},
 
+	star: async ({ request }) => {
+		const data = await request.formData();
+		db.prepare('UPDATE threads SET starred = ? WHERE id = ?').run(data.get('starred') === '1' ? 1 : 0, field(data, 'id', 100));
+	},
+
 	parent: async ({ request }) => {
 		const data = await request.formData();
 		const id = field(data, 'id', 100);

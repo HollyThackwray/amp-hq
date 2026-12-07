@@ -88,7 +88,8 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 			"updated_at": "...",
 			"subgoals": [{ "id": 1, "text": "...", "done": false }],
 			"unread": false,
-			"archived": false
+			"archived": false,
+			"starred": false
 		}
 	]
 }

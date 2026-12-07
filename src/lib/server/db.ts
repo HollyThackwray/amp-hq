@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS threads (
 	goal_history        TEXT NOT NULL DEFAULT '[]',
 	summary             TEXT NOT NULL DEFAULT '',
 	next_actions        TEXT NOT NULL DEFAULT '[]',
-	done                INTEGER NOT NULL DEFAULT 0
+	done                INTEGER NOT NULL DEFAULT 0,
+	starred             INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS threads_updated ON threads (updated_at);
 
@@ -74,6 +75,8 @@ function open(): DatabaseSync {
 	if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
 	const db = new DatabaseSync(path);
 	db.exec(SCHEMA);
+	const columns = (db.prepare('PRAGMA table_info(threads)').all() as { name: string }[]).map((c) => c.name);
+	if (!columns.includes('starred')) db.exec('ALTER TABLE threads ADD COLUMN starred INTEGER NOT NULL DEFAULT 0');
 	return db;
 }
 

@@ -182,6 +182,26 @@ test('the page takes its colour palette from the config, written as Amp names it
 	assert.match(html, /<html lang="en" data-theme="reibey-red">/);
 });
 
+test('a starred goal moves to the full-width list at the top of Goals, and a sync keeps the star', async () => {
+	const id = 'T-00000000-0000-4000-8000-000000000001';
+	const starredSection = async () => (await (await request('/')).text()).split('aria-label="Starred goals"')[1]?.split('class="grid goals')[0] ?? '';
+	assert.equal(await starredSection(), '', 'nothing is starred yet');
+
+	await post('star', { id, starred: '1' });
+	assert.equal((await byTitle('Space: product work')).starred, true);
+	let section = await starredSection();
+	assert.match(section, /Coordinate the product work/);
+	assert.match(section, /Sub-thread started/, 'the timeline lists the child thread as a key event');
+	assert.doesNotMatch(section, /Docs typo/);
+
+	amp.threads[id].updatedAt = new Date(Date.now() + 240_000).toISOString();
+	await post('refresh', {});
+	assert.equal((await byTitle('Space: product work')).starred, true, 'a sync does not clear the star');
+
+	await post('star', { id, starred: '0' });
+	assert.equal(await starredSection(), '');
+});
+
 test('editing a goal keeps the old one in its history', async () => {
 	const id = 'T-00000000-0000-4000-8000-000000000002';
 	await post('goal', { id, goal: 'Ship the new checkout' });

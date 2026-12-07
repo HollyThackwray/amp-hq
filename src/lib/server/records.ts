@@ -25,6 +25,7 @@ export interface HQRecord {
 	subgoals: { id: number; text: string; done: boolean }[];
 	unread: boolean;
 	archived: boolean;
+	starred: boolean;
 }
 
 export interface Suggestion {
@@ -49,6 +50,7 @@ interface ThreadRow {
 	summary: string;
 	next_actions: string;
 	done: number;
+	starred: number;
 }
 
 function status(row: ThreadRow, actions: NextAction[]): Status {
@@ -123,7 +125,8 @@ export function listRecords(): HQRecord[] {
 					.filter((s) => s.thread_id === r.id)
 					.map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) })),
 				unread: Boolean(r.unread),
-				archived: Boolean(r.archived)
+				archived: Boolean(r.archived),
+				starred: Boolean(r.starred)
 			};
 		})
 		.sort((x, y) => y.updated_at.localeCompare(x.updated_at));
