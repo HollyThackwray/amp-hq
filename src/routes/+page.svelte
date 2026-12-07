@@ -232,7 +232,12 @@
 		{:else if data.sync.lastError}
 			<p class="notice">The last sync failed: {data.sync.lastError}</p>
 		{/if}
-		{#if form?.error}<p class="notice">{form.error}</p>{/if}
+		{#if form?.error}
+			<p class="notice">
+				{form.error}
+				{#if 'openURL' in form && form.openURL}<a href={form.openURL} target="_blank" rel="noopener">Open the thread in Amp</a>{/if}
+			</p>
+		{/if}
 		{#if form?.sent}<p class="notice ok">Sent to {form.sent} {form.sent === 1 ? 'thread' : 'threads'}.</p>{/if}
 		{#if form?.archived}
 			<form method="POST" action="?/archive" use:enhance class="notice ok undo">

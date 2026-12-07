@@ -67,6 +67,9 @@ globalThis.fetch = async (input, init = {}) => {
 	amp.calls.push(`${init.method ?? 'GET'} ${path}${url.search}`);
 	assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-token');
 	if (path === '/api/internal' && url.search === '?archiveThread') {
+		if (amp.scopedKey) {
+			return Response.json({ ok: false, error: { code: 'permission-denied', message: 'Scoped user credentials cannot call internal API methods' } });
+		}
 		amp.archived.push(JSON.parse(init.body));
 		return Response.json({ ok: true, result: {} });
 	}
@@ -232,6 +235,13 @@ test('archiving needs the confirm flag, archives in Amp with the key, and undo u
 	docs = await byTitle('Docs typo');
 	assert.equal(docs.archived, false);
 	assert.equal(docs.status, 'needs_you');
+
+	amp.scopedKey = true;
+	const refused = await post('archive', { id, confirmed: '1' });
+	amp.scopedKey = false;
+	assert.equal(refused.status, 403);
+	assert.match(await refused.text(), /Open the thread in Amp/, 'a key Amp refuses sends the user to Amp instead');
+	assert.equal((await byTitle('Docs typo')).archived, false, 'a refused archive changes nothing here');
 });
 
 test('link and tell both saves the link and posts one note to each thread', async () => {

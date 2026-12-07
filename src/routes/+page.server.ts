@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { config } from '$lib/server/config';
-import { hasToken, postMessage, setArchived } from '$lib/server/amp';
+import { hasToken, postMessage, setArchived, threadURL } from '$lib/server/amp';
 import { lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
 import { refreshThread, syncOnce, syncStatus } from '$lib/server/sync';
 import type { Actions, PageServerLoad } from './$types';
@@ -149,7 +149,14 @@ export const actions: Actions = {
 		try {
 			await setArchived(id, archived);
 		} catch (error) {
-			return fail(502, { error: `Amp refused: ${error instanceof Error ? error.message : error}` });
+			const message = error instanceof Error ? error.message : String(error);
+			if (/permission-denied|^40[13]/.test(message)) {
+				return fail(403, {
+					error: `Amp doesn't let access keys ${archived ? 'archive' : 'unarchive'} threads, so do it in Amp. The HQ picks it up on its next sync.`,
+					openURL: threadURL(id)
+				});
+			}
+			return fail(502, { error: `Amp refused: ${message}` });
 		}
 		db.prepare('UPDATE threads SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id);
 		if (!archived) await refreshThread({ id }).catch(() => undefined);
