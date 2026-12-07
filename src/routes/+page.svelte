@@ -235,7 +235,9 @@
 		{#if form?.error}
 			<p class="notice">
 				{form.error}
-				{#if 'openURL' in form && form.openURL}<a href={form.openURL} target="_blank" rel="noopener">Open the thread in Amp</a>{/if}
+				{#if 'openURL' in form && typeof form.openURL === 'string'}<a href={form.openURL} target="_blank" rel="noopener"
+						>Open the thread in Amp</a
+					>{/if}
 			</p>
 		{/if}
 		{#if form?.sent}<p class="notice ok">Sent to {form.sent} {form.sent === 1 ? 'thread' : 'threads'}.</p>{/if}
