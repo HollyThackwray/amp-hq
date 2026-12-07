@@ -29,7 +29,6 @@ vite.config.ts.timestamp-*
 .amp/*
 !.amp/services.yaml
 !.amp/box.yaml
-!.amp/box-deploy.json
 
 # Personal settings
 /hq.config.json

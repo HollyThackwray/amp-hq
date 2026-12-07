@@ -147,4 +147,3 @@ if (schedule) {
 const deployments = JSON.parse(amp(['boxes', 'deployments', selector], { quiet: true }) || '[]');
 const url = deployments.find((d) => d.name === deployment)?.url ?? `https://${deployment}--${username}.onamp.dev`;
 line(`\nDone. Open ${url} and sign in to Amp. Only you can open it.`);
-line('Commit .amp/box-deploy.json if you want other checkouts to deploy to the same Box.');
