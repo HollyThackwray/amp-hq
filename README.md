@@ -40,11 +40,15 @@ Pull the template's changes into your copy, push, and run `npm run deploy`. Your
 
 ## What's on the page
 
-- **Top:** how many threads need you, how many are working, what changed since the last time the HQ was off, and a toggle per project.
-- **Timeline:** one row per goal, a bar per thread from when it started to its last update, coloured by state. Sub-threads sit under their parent. Click a bar for its details.
+- **Menu:** a switch per project and Sync now. On a phone it opens from the Projects button.
+- **Top:** how many threads need you, how many are working, how many goals are open, and what changed since the last time the HQ was off.
+- **Needs you:** a card per thread waiting on you, with what it's waiting for.
+- **Goals:** a card per top-level thread with its goal, summary, next step, sub-threads and its own timeline: a bar per thread and a mark where the goal changed.
 - **These look related:** threads in the same project with overlapping topics. "Link and tell both" saves the link and, after you confirm the text, sends each thread a short note about the other.
-- **Goals:** each top-level thread with its goal, state and next action. "Show" expands its summary, sub-goals and sub-threads.
-- **Pop-up:** the goal (editable, with earlier goals you can restore), what happened, next actions with a Send button, sub-goals you split off by hand, links, the Space or thread it belongs under, and Open in Amp.
+- **Last 14 days:** a bar per thread from when it started to its last update, coloured by state.
+- **Details:** a wide panel from the right with the goal (editable) and its history, what happened, next actions with a Send button, sub-goals you split off by hand, sub-threads, links, the Space or thread it belongs under, and Open in Amp.
+
+Every section folds, and the HQ remembers which ones you folded.
 
 Nothing is ever sent to a thread without you pressing Send in a confirm step.
 
@@ -88,6 +92,10 @@ Settings in `hq.config.json`, under `app`: `timeZone`, `projects` (shown the fir
 	]
 }
 ```
+
+## Design
+
+The look follows the design language of [Foundry](https://github.com/steddle/foundry) (MIT): Spectral for headings and figures, Chivo for text, and its stone and lichen colours, in light and dark. The fonts in `static/fonts` are under the SIL Open Font License; their licence files sit beside them.
 
 ## Develop
 
