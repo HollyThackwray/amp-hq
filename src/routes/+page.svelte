@@ -152,8 +152,8 @@
 	}
 
 	/**
-	 * A starred goal's key events, oldest first: its story plus each sub-thread starting and finishing.
-	 * `level` lifts a mark that would sit on top of the one before it.
+	 * A goal's key events, oldest first: its story plus each sub-thread starting and finishing.
+	 * Events that land within 3% of each other share one numbered mark, so bursts don't pile up.
 	 */
 	function events(r: Rec, fam: { thread: Rec }[], at: (iso: string) => number) {
 		const list = story(r).map((s) => ({
@@ -166,13 +166,14 @@
 			if (t.status === 'done') list.push({ at: t.updated_at, label: 'Sub-thread done', detail: t.title });
 		}
 		list.sort((a, b) => a.at.localeCompare(b.at));
-		const lastAt = [-100, -100];
-		return list.map((e) => {
+		const marks: { x: number; n: number }[] = [];
+		const items = list.map((e) => {
 			const x = at(e.at);
-			const level = Math.max(0, lastAt.findIndex((prev) => x - prev >= 4));
-			lastAt[level] = x;
-			return { ...e, x, level };
+			const last = marks.at(-1);
+			if (!last || x - last.x >= 3) marks.push({ x, n: marks.length + 1 });
+			return { ...e, n: marks.length };
 		});
+		return { marks, items };
 	}
 
 	/** A goal's story, oldest first: when it started, each change of goal, and now. */
@@ -615,9 +616,9 @@
 	<div class="big" aria-label="Timeline of this goal">
 		<div class="big-plot">
 			<div class="big-guides" aria-hidden="true">
-				{#each ev as e, n (n)}
-					<span class="big-guide" style="left: {e.x}%"></span>
-					<span class="big-mark" style="left: {e.x}%; --level: {e.level}">{n + 1}</span>
+				{#each ev.marks as m (m.n)}
+					<span class="big-guide" style="left: {m.x}%"></span>
+					<span class="big-mark" style="left: {m.x}%">{m.n}</span>
 				{/each}
 			</div>
 			{#each lanes as { thread: t, depth } (t.id)}
@@ -638,9 +639,9 @@
 		{#if fam.length > lanes.length}<p class="meta">and {fam.length - lanes.length} more sub-threads, all in the panel</p>{/if}
 
 		<ol class="events">
-			{#each ev as e, n (n)}
+			{#each ev.items as e, k (k)}
 				<li>
-					<span class="ev-n">{n + 1}</span>
+					<span class="ev-n" class:repeat={k > 0 && ev.items[k - 1].n === e.n}>{e.n}</span>
 					<span class="ev-text">
 						<span class="meta">{e.label} | {fmt(e.at)}</span>
 						{#if e.detail}<span class="small clamp-2">{e.detail}</span>{/if}
@@ -1397,7 +1398,7 @@
 		column-gap: 0.75rem;
 		row-gap: 0.5rem;
 		align-items: center;
-		padding-top: 2.75rem;
+		padding-top: 1.75rem;
 	}
 	.big-guides {
 		position: absolute;
@@ -1426,8 +1427,11 @@
 	}
 	.big-mark {
 		position: absolute;
-		top: calc(var(--level) * 1.25rem);
+		top: 0;
 		transform: translateX(-50%);
+	}
+	.ev-n.repeat {
+		visibility: hidden;
 	}
 	.big-label {
 		padding: 0;
