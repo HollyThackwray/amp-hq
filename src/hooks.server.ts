@@ -7,7 +7,7 @@ import { config } from '$lib/server/config';
 // The app relies on the Box deployment being private (`--private`): Amp signs the visitor in and
 // lets only the Box's owner through, so the app itself has no login.
 export const init: ServerInit = () => {
-	if (!building && env.HQ_SYNC !== 'off') startSync();
+	if (!building && env.HQ_SYNC !== 'off' && !config.demo) startSync();
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

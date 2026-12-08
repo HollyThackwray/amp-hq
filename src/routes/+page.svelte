@@ -447,7 +447,12 @@
 				<button class="link" onclick={() => location.reload()}>Sign in again</button>, then make the change again.
 			</p>
 		{/if}
-		{#if !data.configured}
+		{#if data.demo}
+			<p class="notice demo-banner">
+				A demo with invented threads, so you can look around. Nothing here is saved or sent.
+				<a href="https://github.com/HollyThackwray/amp-hq">Run your own</a>
+			</p>
+		{:else if !data.configured}
 			<p class="notice">No Amp access key yet. Store it as the <code>HQ_AMP_TOKEN</code> secret (see the README), then deploy again.</p>
 		{:else if data.sync.lastError}
 			<p class="notice">The last sync failed: {data.sync.lastError}</p>
@@ -733,6 +738,36 @@
 				</div>
 			</div>
 		</section>
+
+		{#if data.demo}
+			<section class="section" id="how">
+				{@render head('how', 'How it works')}
+				<div class="fold" class:shut={collapsed.how} inert={collapsed.how}>
+					<div class="fold-inner">
+						<div class="card how">
+							<div class="how-col">
+								<h3>It runs on a box</h3>
+								<p>The HQ runs on a small always-on machine, awake from 07:00 to 19:00. It stays live, so it can catch up each morning and act on a thread when you ask it to.</p>
+							</div>
+							<div class="how-col">
+								<h3>It reads Amp, threads don't report</h3>
+								<p>It pulls your threads, their messages and their state from Amp's API, and reads only what's new since the last check. A thread never has to report in.</p>
+							</div>
+							<div class="how-col">
+								<h3>Five things the API won't give it</h3>
+								<ul>
+									<li>Archiving a thread with an access key, so it links you to Amp for that.</li>
+									<li>Who wrote a message, so it can't show profile pictures.</li>
+									<li>Your schedules, so the morning brief leaves them out.</li>
+									<li>Which threads belong to a Space, so it spots a Space from its first message.</li>
+									<li>Your colour theme, so you set it by hand.</li>
+								</ul>
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+		{/if}
 	</main>
 </div>
 
@@ -1217,7 +1252,7 @@
 	main {
 		min-width: 0;
 		max-width: 96rem;
-		padding: 1rem 1rem 4rem;
+		padding: 1.25rem 1rem 4rem;
 	}
 
 	.rail {
@@ -1299,7 +1334,7 @@
 		align-items: center;
 		gap: 0.75rem;
 		width: 100%;
-		min-height: 2.75rem;
+		min-height: 3rem;
 		padding: 0 0.5rem;
 		border: 0;
 		border-radius: var(--radius);
@@ -1371,6 +1406,31 @@
 		margin-bottom: 1.25rem;
 	}
 
+	.notice.demo-banner {
+		background: var(--sunken);
+		color: var(--body);
+	}
+	.notice.demo-banner a {
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.how {
+		display: grid;
+		gap: 1.25rem;
+		padding: 1.25rem;
+	}
+	.how-col {
+		display: grid;
+		gap: 0.4rem;
+		align-content: start;
+		min-width: 0;
+	}
+	.how-col ul {
+		margin: 0;
+		padding-left: 1.1rem;
+		display: grid;
+		gap: 0.35rem;
+	}
 	.notice {
 		margin-bottom: 1rem;
 		padding: 0.75rem 1rem;
@@ -1550,7 +1610,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
-		min-height: 2.75rem;
+		min-height: 3rem;
 		padding: 0;
 		margin-bottom: 0.5rem;
 		border: 0;
@@ -2469,6 +2529,9 @@
 	}
 
 	@media (min-width: 40rem) {
+		.how {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
 		.brief-cols {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}

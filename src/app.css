@@ -262,7 +262,7 @@ button {
 	align-items: center;
 	justify-content: center;
 	gap: 0.4rem;
-	min-height: 2.75rem;
+	min-height: 3rem;
 	padding: 0 0.9rem;
 	border-radius: var(--radius);
 	border: 1px solid var(--rule);
@@ -271,6 +271,7 @@ button {
 	font-size: var(--text-small);
 	font-weight: 500;
 	white-space: nowrap;
+	/* 48px on a phone, the smallest comfortable touch target. */
 	text-decoration: none;
 	cursor: pointer;
 	transition:
@@ -365,7 +366,7 @@ input:not([type='hidden']),
 textarea {
 	font: inherit;
 	font-size: 1rem;
-	min-height: 2.75rem;
+	min-height: 3rem;
 	width: 100%;
 	min-width: 0;
 	padding: 0.5rem 0.75rem;

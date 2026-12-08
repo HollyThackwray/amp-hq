@@ -3,10 +3,32 @@ import { db, getMeta, setMeta } from '$lib/server/db';
 import { config } from '$lib/server/config';
 import { hasToken, postMessage, setArchived, threadURL } from '$lib/server/amp';
 import { PROJECT_COLORS, lastCatchup, listRecords, projectToggles, suggestLinks } from '$lib/server/records';
+import { demoCatchup, demoRecords, demoSuggestions, demoSync } from '$lib/server/demo';
 import { refreshThread, syncOnce, syncStatus } from '$lib/server/sync';
 import type { Actions, PageServerLoad } from './$types';
 
+const DEMO_PROJECTS = [
+	{ name: 'acme/web', enabled: true, count: 5, color: 0 },
+	{ name: 'acme/docs', enabled: true, count: 2, color: 2 },
+	{ name: 'acme/brand', enabled: true, count: 3, color: 5 }
+];
+
 export const load: PageServerLoad = () => {
+	if (config.demo) {
+		return {
+			records: demoRecords(),
+			projects: DEMO_PROJECTS,
+			projectColors: PROJECT_COLORS,
+			suggestions: demoSuggestions(),
+			catchup: demoCatchup(),
+			sync: demoSync(),
+			configured: true,
+			demo: true,
+			timeZone: config.timeZone,
+			activeDays: config.activeDays,
+			needsOrder: []
+		};
+	}
 	const records = listRecords();
 	return {
 		records,
@@ -16,6 +38,7 @@ export const load: PageServerLoad = () => {
 		catchup: lastCatchup(),
 		sync: syncStatus(),
 		configured: hasToken(),
+		demo: false,
 		timeZone: config.timeZone,
 		activeDays: config.activeDays,
 		needsOrder: getMeta<string[]>('needs_order') ?? []
@@ -32,8 +55,14 @@ function threadExists(id: string): boolean {
 	return Boolean(db.prepare('SELECT 1 FROM threads WHERE id = ?').get(id));
 }
 
+function demoGuard() {
+	if (config.demo) return fail(403, { error: 'This is a demo, so nothing is saved or sent.' });
+}
+
 export const actions: Actions = {
 	project: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const name = field(data, 'name', 300);
 		const enabled = data.get('enabled') === '1' ? 1 : 0;
@@ -43,6 +72,8 @@ export const actions: Actions = {
 	},
 
 	projectColor: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const color = Number(data.get('color'));
 		if (!Number.isInteger(color) || color < 0 || color >= PROJECT_COLORS) return fail(400, { error: 'Pick a colour from the list.' });
@@ -50,12 +81,16 @@ export const actions: Actions = {
 	},
 
 	order: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const ids = data.getAll('id').map(String).filter(threadExists).slice(0, 500);
 		setMeta('needs_order', ids);
 	},
 
 	goal: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const id = field(data, 'id', 100);
 		const goal = field(data, 'goal', 300);
@@ -74,6 +109,8 @@ export const actions: Actions = {
 	},
 
 	subgoal: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const id = field(data, 'id', 100);
 		const text = field(data, 'text', 300);
@@ -82,6 +119,8 @@ export const actions: Actions = {
 	},
 
 	subgoalDone: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		db.prepare('UPDATE subgoals SET done = ? WHERE id = ?').run(
 			data.get('done') === '1' ? 1 : 0,
@@ -90,21 +129,29 @@ export const actions: Actions = {
 	},
 
 	subgoalDelete: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		db.prepare('DELETE FROM subgoals WHERE id = ?').run(Number(data.get('subgoal')));
 	},
 
 	done: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		db.prepare('UPDATE threads SET done = ? WHERE id = ?').run(data.get('done') === '1' ? 1 : 0, field(data, 'id', 100));
 	},
 
 	star: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		db.prepare('UPDATE threads SET starred = ? WHERE id = ?').run(data.get('starred') === '1' ? 1 : 0, field(data, 'id', 100));
 	},
 
 	parent: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const id = field(data, 'id', 100);
 		const parent = field(data, 'parent', 100).match(/T-[0-9a-f-]{36}/i)?.[0] ?? null;
@@ -114,6 +161,8 @@ export const actions: Actions = {
 	},
 
 	link: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const [a, b] = [field(data, 'a', 100), field(data, 'b', 100).match(/T-[0-9a-f-]{36}/i)?.[0] ?? ''].sort();
 		const decision = field(data, 'decision', 20);
@@ -131,6 +180,8 @@ export const actions: Actions = {
 	},
 
 	send: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const ids = data.getAll('id').map(String).filter(threadExists);
 		const messages = data.getAll('message').map((m) => String(m).trim());
@@ -156,6 +207,8 @@ export const actions: Actions = {
 	},
 
 	archive: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const id = field(data, 'id', 100);
 		const archived = data.get('archived') !== '0';
@@ -179,6 +232,8 @@ export const actions: Actions = {
 	},
 
 	refresh: async ({ request }) => {
+		const blocked = demoGuard();
+		if (blocked) return blocked;
 		const data = await request.formData();
 		const id = field(data, 'id', 100);
 		if (id) await refreshThread({ id }).catch(() => undefined);

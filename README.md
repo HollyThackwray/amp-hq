@@ -106,6 +106,16 @@ The look follows the design language of [Foundry](https://github.com/steddle/fou
 
 The colours follow your Amp colour palette, which you pick in [Settings, Appearance](https://ampcode.com/settings/appearance#color-palette). Amp's API doesn't share that choice, so set the same one as `theme` in `hq.config.json`: `daydream`, `deadpan`, `reibey-red`, `remarkable-dusk`, `downtown`, `glass-steagall-blue` or `lights-out`. Light or dark follows your device.
 
+## Demo
+
+`HQ_DEMO=1` serves invented threads and never calls Amp, so the page can be shared. Deploy it as its own public app, separate from a private HQ:
+
+```sh
+amp boxes deploy --on <namespace>/<box> --name demo --public
+```
+
+Then set `HQ_DEMO=1` on that deployment and deploy again. The private HQ is a different deployment and is untouched.
+
 ## Develop
 
 ```sh

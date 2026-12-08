@@ -12,6 +12,8 @@ export interface HQConfig {
 	pollSeconds: number;
 	/** The Amp colour palette to match, from Settings, Appearance. Amp's API does not expose it. */
 	theme: Theme;
+	/** Serve invented data and never call Amp. For the public demo, not a real HQ. */
+	demo: boolean;
 }
 
 export const THEMES = [
@@ -25,7 +27,7 @@ export const THEMES = [
 ] as const;
 export type Theme = (typeof THEMES)[number];
 
-const DEFAULTS: HQConfig = { timeZone: 'UTC', projects: [], activeDays: 14, pollSeconds: 60, theme: 'daydream' };
+const DEFAULTS: HQConfig = { timeZone: 'UTC', projects: [], activeDays: 14, pollSeconds: 60, theme: 'daydream', demo: false };
 
 function theme(value: unknown): Theme {
 	const slug = String(value ?? '')
@@ -51,7 +53,8 @@ function load(): HQConfig {
 		projects: Array.isArray(app.projects) ? app.projects : DEFAULTS.projects,
 		activeDays: Number(app.activeDays) || DEFAULTS.activeDays,
 		pollSeconds: Number(app.pollSeconds) || DEFAULTS.pollSeconds,
-		theme: theme(app.theme)
+		theme: theme(app.theme),
+		demo: app.demo === true || env.HQ_DEMO === '1'
 	};
 }
 
