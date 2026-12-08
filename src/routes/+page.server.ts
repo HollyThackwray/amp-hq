@@ -8,7 +8,7 @@ import { refreshThread, syncOnce, syncStatus } from '$lib/server/sync';
 import type { Actions, PageServerLoad } from './$types';
 
 const DEMO_PROJECTS = [
-	{ name: 'acme/web', enabled: true, count: 5, color: 0 },
+	{ name: 'acme/web', enabled: true, count: 7, color: 0 },
 	{ name: 'acme/docs', enabled: true, count: 2, color: 2 },
 	{ name: 'acme/brand', enabled: true, count: 3, color: 5 }
 ];

@@ -69,22 +69,47 @@ export function demoRecords(): HQRecord[] {
 		created_at: hoursAgo(10 * 24),
 		updated_at: hoursAgo(2)
 	});
+	const payments = record({
+		id: 'T-00000000-0000-4000-8000-000000000014',
+		title: 'Payment provider',
+		project: 'acme/web',
+		parent: checkout.id,
+		status: 'idle',
+		goal: 'Switch the checkout to the new payment provider.',
+		summary: 'The new provider is live, and the old one still takes refunds.',
+		answer: ['The new provider is live, and the old one still takes refunds.'],
+		created_at: hoursAgo(7 * 24),
+		updated_at: hoursAgo(3 * 24)
+	});
 	const receipts = record({
 		id: 'T-00000000-0000-4000-8000-000000000012',
 		title: 'Receipt email',
 		project: 'acme/web',
-		parent: launch.id,
+		parent: checkout.id,
 		status: 'working',
 		goal: 'Send a receipt email the moment an order is paid.',
 		summary: 'Working on it now.',
 		created_at: hoursAgo(4 * 24),
 		updated_at: hoursAgo(0.2)
 	});
+	const tax = record({
+		id: 'T-00000000-0000-4000-8000-000000000015',
+		title: 'Tax on the receipt',
+		project: 'acme/web',
+		parent: 'T-00000000-0000-4000-8000-000000000012',
+		status: 'needs_you',
+		goal: 'Show the tax on the receipt, split by rate.',
+		summary: 'The tax lines are on the receipt. One rate is still a guess.',
+		answer: ['The tax lines are on the receipt.', 'The reduced rate is a guess until finance confirms it. Shall I leave it marked as a guess?'],
+		next_actions: [{ text: 'Answer: Shall I leave it marked as a guess?' }],
+		created_at: hoursAgo(3 * 24),
+		updated_at: hoursAgo(8)
+	});
 	const pricing = record({
 		id: 'T-00000000-0000-4000-8000-000000000013',
 		title: 'Pricing page',
 		project: 'acme/web',
-		parent: launch.id,
+		parent: checkout.id,
 		status: 'idle',
 		goal: 'Rewrite the pricing page so the plans compare in one table.',
 		summary: 'The pricing table is live, with the annual discount shown per plan.',
@@ -170,7 +195,7 @@ export function demoRecords(): HQRecord[] {
 		updated_at: hoursAgo(4 * 24 + 2)
 	});
 
-	return [launch, checkout, receipts, pricing, handbook, onboarding, search, colours, newsletter, icons];
+	return [launch, checkout, payments, receipts, tax, pricing, handbook, onboarding, search, colours, newsletter, icons];
 }
 
 export function demoSuggestions(): Suggestion[] {
